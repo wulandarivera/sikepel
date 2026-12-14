@@ -88,6 +88,52 @@ async function shoot(page, name, width, { fullPage = true } = {}) {
   report.cases.push(`${name} ${width}px: no horizontal overflow, Anek font`);
 }
 
+// A fixed overlay covers the whole viewport, the fixed sidebar included.
+// The corners must hit the overlay itself; (20, 300) lies over the sidebar at
+// desktop widths and may hit the dialog box on narrow screens.
+async function overlayCovers(page, selector, name, width) {
+  const hits = await page.evaluate((sel) => {
+    const at = (x, y) => document.elementFromPoint(x, y);
+    const corners = [
+      [4, 4],
+      [window.innerWidth - 4, window.innerHeight - 4],
+    ].every(([x, y]) => !!at(x, y)?.closest(sel));
+    const side = at(20, 300);
+    return { corners, side: !!side && (!!side.closest(sel) || !!side.closest('[role="dialog"]')) && !side.closest(".sidebar") };
+  }, selector);
+  assert.ok(hits.corners && hits.side, `${name} overlay covers the sidebar at ${width}px: ${JSON.stringify(hits)}`);
+}
+
+// PDF viewer: white toolbar with five outlined buttons on one row, neutral
+// grey page desk, and nothing wider than the viewport.
+async function checkPdfViewer(page, name, width) {
+  const viewer = page.locator(".pdf-viewer").first();
+  const v = await viewer.evaluate((el) => {
+    const controls = el.querySelector(".pdf-controls");
+    const pages = el.querySelector(".pdf-pages");
+    const buttons = [...controls.querySelectorAll(".button")];
+    const tops = new Set(buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+    const r = el.getBoundingClientRect();
+    return {
+      controlsBg: getComputedStyle(controls).backgroundColor,
+      desk: getComputedStyle(pages).backgroundColor,
+      controlsFit: controls.scrollWidth <= controls.clientWidth + 1,
+      oneRow: tops.size === 1,
+      inside: r.left >= 0 && r.right <= document.documentElement.clientWidth + 1,
+      borders: buttons.map((b) => getComputedStyle(b).borderTopStyle + " " + getComputedStyle(b).borderTopWidth),
+    };
+  });
+  assert.equal(v.controlsBg, "rgb(255, 255, 255)", `${name} PDF toolbar is white at ${width}px`);
+  assert.equal(v.desk, "rgb(233, 237, 243)", `${name} PDF desk is #e9edf3 at ${width}px`);
+  assert.ok(v.controlsFit && v.oneRow && v.inside, `${name} PDF toolbar fits on one row at ${width}px: ${JSON.stringify(v)}`);
+  assert.equal(v.borders.length, 5, `${name} PDF toolbar has five buttons`);
+  for (const border of v.borders) assert.equal(border, "solid 1px", `${name} PDF toolbar buttons are outlined`);
+  const file = path.join(outDir, `${name}-viewer-${width}.png`);
+  await viewer.screenshot({ path: file });
+  report.screenshots.push(path.relative(process.cwd(), file));
+  report.cases.push(`${name} ${width}px: PDF toolbar white, one row, 5 outlined buttons; desk #e9edf3`);
+}
+
 async function launch() {
   try {
     return await chromium.launch({ headless: true });
@@ -186,6 +232,7 @@ async function serviceFlow() {
     await page.getByRole("heading", { name: "Preview Surat", exact: true }).waitFor();
     await pdfReady();
     await shoot(page, "service-preview", viewport.width);
+    await checkPdfViewer(page, "service-preview", viewport.width);
 
     const issueButton = page.getByRole("button", { name: "Terbitkan Surat", exact: true });
     assert.ok(
@@ -201,6 +248,11 @@ async function serviceFlow() {
       "confirm Terbitkan Surat uses .button-primary-action",
     );
     await dialog.waitFor();
+    await page.waitForTimeout(300);
+    await overlayCovers(page, ".dialog-overlay", "service-confirm", viewport.width);
+    const titleWeight = await dialog.locator(".dialog-title").evaluate((el) => getComputedStyle(el).fontWeight);
+    assert.equal(titleWeight, "800", "dialog title weight 800");
+    report.cases.push(`service-confirm ${viewport.width}px: overlay covers the sidebar, title weight 800`);
     await shoot(page, "service-confirm", viewport.width, { fullPage: false });
     await dialog.getByRole("button", { name: "Kembali", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
@@ -318,6 +370,7 @@ async function residentsAndArchive(page, resident, letterId) {
     );
     await checkTablesAndTitle(page, "archive-detail", width);
     await shoot(page, "archive-detail", width);
+    await checkPdfViewer(page, "archive-detail", width);
   }
 }
 
@@ -430,10 +483,48 @@ async function administration(page) {
         .evaluate((el) => el.classList.contains("button-danger")),
       "Hapus Template uses .button-danger",
     );
+    await overlayCovers(page, ".dialog-overlay", "admin-template-delete", width);
     await shoot(page, "admin-template-delete", width, { fullPage: false });
     await confirm.getByRole("button", { name: "Batal", exact: true }).click();
     await confirm.waitFor({ state: "hidden" });
     report.cases.push(`template delete confirm ${width}px: destructive button, cancelled`);
+  }
+}
+
+// Empty archive filter, the 404 page and the workspace error state.
+async function feedbackScreens(page) {
+  for (const viewport of viewports) {
+    const width = viewport.width;
+    await page.setViewportSize(viewport);
+
+    await page.goto(base + "/app/arsip");
+    await page.getByRole("heading", { name: "Arsip Surat", exact: true }).waitFor();
+    await page.getByLabel("Cari nomor surat, NIK, atau nama…").fill("zzz-tidak-ada-surat");
+    await page.getByRole("heading", { name: "Tidak ada surat pada filter ini", exact: true }).waitFor();
+    const icon = await page.locator(".empty-icon").first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { w: el.getBoundingClientRect().width, radius: style.borderRadius, bg: style.backgroundColor };
+    });
+    assert.ok(icon.w === 64 && icon.radius === "50%" && icon.bg === "rgb(236, 242, 252)", `empty icon circle: ${JSON.stringify(icon)}`);
+    report.cases.push(`archive-empty ${width}px: 64px --soft icon circle`);
+    await shoot(page, "archive-empty", width);
+
+    const missing = await page.goto(base + "/halaman-tidak-ada");
+    assert.equal(missing.status(), 404, "unknown URL answers 404");
+    await page.getByRole("heading", { level: 1, name: "Halaman tidak ditemukan", exact: true }).waitFor();
+    assert.ok(await page.getByRole("link", { name: "Kembali ke Dashboard", exact: true }).isVisible(), "404 links to the dashboard");
+    report.cases.push(`not-found ${width}px: 404 status, stopped heading, link to dashboard`);
+    await shoot(page, "not-found", width);
+
+    await page.route("**/api/bootstrap", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Server belum dapat dihubungi." }) }),
+    );
+    await page.goto(base + "/app/dashboard");
+    await page.getByRole("button", { name: "Coba Lagi", exact: true }).waitFor();
+    assert.ok(await page.getByRole("alert").filter({ hasText: "Server belum dapat dihubungi." }).isVisible(), "error alert shows the message");
+    report.cases.push(`error-state ${width}px: bootstrap failure shows the alert and Coba Lagi`);
+    await shoot(page, "error-state", width);
+    await page.unroute("**/api/bootstrap");
   }
 }
 
@@ -639,6 +730,7 @@ try {
   await serviceFlow();
   // After the service flow, so a counter and an audit entry exist.
   await administration(page);
+  await feedbackScreens(page);
 
   assert.deepEqual(report.pageErrors, [], "no page errors");
   assert.deepEqual(report.fontRequests, [], "no Google Fonts requests");

@@ -135,8 +135,10 @@ export function Workspace() {
   if (error)
     return (
       <div className="error-page">
-        <Alert kind="error">{error}</Alert>
-        <Button onClick={reload}>Coba Lagi</Button>
+        <div className="error-panel">
+          <Alert kind="error">{error}</Alert>
+          <Button onClick={reload}>Coba Lagi</Button>
+        </div>
       </div>
     );
   if (!data) return <Loading />;
