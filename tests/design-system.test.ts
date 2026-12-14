@@ -258,3 +258,30 @@ test("content footer uses slate text at a readable size", () => {
   const size = body.match(/font-size\s*:\s*(\d+)px/);
   assert.ok(size && Number(size[1]) >= 12, "footer text is at least 12px");
 });
+
+function stripSupportsHas(source: string) {
+  let out = source;
+  for (;;) {
+    const start = out.indexOf("@supports selector(:has(*))");
+    if (start < 0) return out;
+    let depth = 0;
+    let end = out.indexOf("{", start);
+    for (let i = end; i < out.length; i++) {
+      if (out[i] === "{") depth++;
+      if (out[i] === "}" && --depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    out = out.slice(0, start) + out.slice(end + 1);
+  }
+}
+
+test(":has() focus rings sit behind @supports so inputs keep their own ring", () => {
+  const outside = stripSupportsHas(css);
+  assert.match(css, /@supports selector\(:has\(\*\)\)/);
+  assert.doesNotMatch(outside, /:has\([^)]*focus-visible/, "a :has(:focus-visible) rule outside @supports");
+  assert.doesNotMatch(outside, /\.(login-input|search-box) input:focus-visible\s*\{[^}]*outline-color\s*:\s*transparent/);
+  const searchInput = ruleBodies((selector) => selector === ".search-box input").join("\n");
+  assert.doesNotMatch(searchInput, /outline\s*:\s*none/, ".search-box input must not drop its outline unconditionally");
+});

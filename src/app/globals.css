@@ -462,11 +462,6 @@ small {
   flex: 1;
   max-width: 440px;
 }
-.search-box:has(input:focus-visible) {
-  border-color: var(--blue);
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 1px;
-}
 .search-box svg {
   color: var(--slate);
   flex-shrink: 0;
@@ -475,9 +470,20 @@ small {
   width: 100%;
   border: 0;
   background: transparent;
-  outline: none;
   min-width: 0;
   height: 40px;
+}
+/* Keyboard focus rings the whole box. Browsers without :has() keep the
+   input's own ring from the global :focus-visible rule. */
+@supports selector(:has(*)) {
+  .search-box:has(input:focus-visible) {
+    border-color: var(--blue);
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  .search-box input:focus-visible {
+    outline-color: transparent;
+  }
 }
 .search-box .search-clear {
   display: inline-flex;
@@ -1186,13 +1192,16 @@ td.letter-number {
 .login-input:focus-within {
   border-color: var(--blue);
 }
-/* Keyboard focus rings the whole field, icon and toggle included. */
-.login-input:has(input:focus-visible) {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.login-input input:focus-visible {
-  outline-color: transparent;
+/* Keyboard focus rings the whole field, icon and toggle included. Browsers
+   without :has() keep the input's own ring from the global rule. */
+@supports selector(:has(*)) {
+  .login-input:has(input:focus-visible) {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .login-input input:focus-visible {
+    outline-color: transparent;
+  }
 }
 .login-input input {
   border: 0;
