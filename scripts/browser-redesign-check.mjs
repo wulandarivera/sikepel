@@ -69,10 +69,11 @@ async function stopServer(handle) {
 }
 
 // Photograph one screen at one viewport and assert it does not scroll sideways.
-async function shoot(page, name, width) {
+// Pass { fullPage: false } for screens with a fixed overlay such as a dialog.
+async function shoot(page, name, width, { fullPage = true } = {}) {
   await page.evaluate(() => document.fonts.ready);
   const file = path.join(outDir, `${name}-${width}.png`);
-  await page.screenshot({ path: file, fullPage: true });
+  await page.screenshot({ path: file, fullPage });
   report.screenshots.push(path.relative(process.cwd(), file));
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -94,6 +95,113 @@ async function launch() {
     console.warn("Bundled Chromium unavailable, falling back to Edge:", error.message.split("\n")[0]);
     return chromium.launch({ headless: true, channel: "msedge" });
   }
+}
+
+// Letter service flow as a village admin: type picker, form for a Domisili
+// letter with the first resident in the picker, preview with its confirm
+// dialog, and the done page after issuing.
+async function serviceFlow() {
+  const context = await browser.newContext({ viewport: viewports[0] });
+  context.on("request", (request) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) report.fontRequests.push(request.url());
+  });
+  const login = await context.request.post(base + "/api/login", {
+    headers: { origin: base },
+    data: { username: "admin.kelurahan", password },
+  });
+  assert.equal(login.status(), 200, "village admin login");
+  const api = async (method, url, data) => {
+    const res = await context.request[method](base + "/api/" + url, { headers: { origin: base }, data, timeout: 120000 });
+    assert.ok(res.ok(), `${method} ${url}: ${res.status()} ${await res.text()}`);
+    return res.json();
+  };
+  const boot = await api("get", "bootstrap");
+  const domisili = boot.types.find((t) => t.slug === "domisili");
+  assert.ok(domisili?.template_id, "Domisili has an active template");
+  // Fixture-only requirements, one mandatory and one optional, so the checklist shows both pills.
+  const requirements = [
+    { id: "ktp", label: "Fotokopi KTP pemohon", mandatory: true },
+    { id: "rt", label: "Surat pengantar RT/RW", mandatory: false },
+  ];
+  await api("patch", `types/${domisili.id}/requirements`, { requirements });
+
+  const page = await context.newPage();
+  page.on("pageerror", (error) => report.pageErrors.push(error.message));
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto(base + "/app/pelayanan/baru/jenis-surat");
+    await page.getByRole("heading", { name: "Pilih Jenis Surat", exact: true }).waitFor();
+    const card = page.locator("article").filter({ hasText: "Surat Keterangan Domisili" });
+    await card.waitFor();
+    await shoot(page, "service-type", viewport.width);
+
+    await card.getByRole("button", { name: "Buat Surat", exact: true }).click();
+    await page.getByRole("heading", { name: "Pilih Penduduk", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Pilih Penduduk", exact: true }).first().click();
+    await page.waitForURL("**/pelayanan/baru/form?*");
+    await page.getByRole("heading", { name: "Buat Surat", exact: true }).waitFor();
+    await page.getByRole("region", { name: "Checklist persyaratan" }).waitFor();
+    assert.ok(await page.getByLabel("Fotokopi KTP pemohon (Wajib)", { exact: true }).isVisible(), "mandatory requirement keeps its accessible name");
+    await shoot(page, "service-form", viewport.width);
+  }
+
+  const resident = (await api("get", "residents")).items[0];
+  const official = boot.officials.find((o) => o.active) || boot.officials[0];
+  const draft = await api("post", "letters", {
+    type_id: domisili.id,
+    resident_id: resident.id,
+    official_id: official.id,
+    form_data: {
+      keperluan: "Pemeriksaan tampilan pelayanan surat",
+      alamat_domisili: `${resident.address}, RT ${resident.rt} / RW ${resident.rw}`,
+      berlaku_mulai: "2026-12-14",
+      berlaku_sampai: "2027-12-14",
+      requirement_checks: { ktp: true },
+      reporter_phone: "",
+    },
+  });
+  await api("post", `letters/${draft.id}/preview`, {});
+
+  const pdfReady = () =>
+    page.waitForFunction(
+      () => {
+        const canvas = document.querySelector(".pdf-pages canvas");
+        return canvas && canvas.width > 100 && canvas.style.visibility === "visible";
+      },
+      null,
+      { timeout: 120000 },
+    );
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto(base + "/app/pelayanan/baru/preview?letter=" + draft.id);
+    await page.getByRole("heading", { name: "Preview Surat", exact: true }).waitFor();
+    await pdfReady();
+    await shoot(page, "service-preview", viewport.width);
+
+    await page.getByRole("button", { name: "Terbitkan Surat", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    await shoot(page, "service-confirm", viewport.width, { fullPage: false });
+    await dialog.getByRole("button", { name: "Kembali", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  await page.setViewportSize(viewports[0]);
+  await page.goto(base + "/app/pelayanan/baru/preview?letter=" + draft.id);
+  await page.getByRole("button", { name: "Terbitkan Surat", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Terbitkan Surat", exact: true }).click();
+  await page.waitForURL("**/arsip/*?success=1", { timeout: 120000 });
+  report.cases.push("Domisili letter issued through the confirm dialog");
+
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await page.goto(base + `/app/arsip/${draft.id}?success=1`);
+    await page.getByRole("heading", { name: "Pelayanan selesai.", exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector(".success-image")?.complete);
+    await pdfReady();
+    await shoot(page, "service-done", viewport.width);
+  }
+  await context.close();
 }
 
 const report = { passed: false, cases: [], screenshots: [], pageErrors: [], fontRequests: [] };
@@ -295,6 +403,8 @@ try {
     }
   }
 
+  await serviceFlow();
+
   assert.deepEqual(report.pageErrors, [], "no page errors");
   assert.deepEqual(report.fontRequests, [], "no Google Fonts requests");
   report.passed = true;
@@ -306,11 +416,6 @@ try {
 } finally {
   // Each teardown step runs on its own so one failure does not skip the rest.
   const teardown = [
-    async () => {
-      await fs.mkdir(outDir, { recursive: true });
-      await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
-      console.log(JSON.stringify(report, null, 2));
-    },
     () => browser?.close(),
     ...servers.map((handle) => () => stopServer(handle)),
     () => fs.rm(root, { recursive: true, force: true }),
@@ -321,7 +426,18 @@ try {
       await step();
     } catch (error) {
       console.error("teardown step failed:", error.message);
+      report.teardownErrors = [...(report.teardownErrors || []), error.message];
+      report.passed = false;
       process.exitCode = 1;
     }
+  }
+  // The report is written last, so report.passed always agrees with the exit code.
+  try {
+    await fs.mkdir(outDir, { recursive: true });
+    await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(report, null, 2));
+  } catch (error) {
+    console.error("writing report.json failed:", error.message);
+    process.exitCode = 1;
   }
 }

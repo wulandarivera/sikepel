@@ -77,3 +77,41 @@ test("layout loads Anek Latin through next/font", () => {
   assert.match(layout, /Anek_Latin\(/);
   assert.match(layout, /variable: "--font-anek"/);
 });
+
+function relativeLuminance(hex: string) {
+  const value = hex.replace("#", "");
+  const channels = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = channels.map((c) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string) {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test("--control-line meets the 3:1 non-text contrast minimum against white", () => {
+  const rootBlock = ruleBodies((selector) => selector === ":root")[0];
+  const match = rootBlock.match(/--control-line\s*:\s*(#[0-9a-f]{6})\s*;/i);
+  assert.ok(match, "--control-line is declared in :root as a 6-digit hex");
+  assert.ok(
+    contrast(match[1], "#ffffff") >= 3,
+    `--control-line ${match[1]} has contrast ${contrast(match[1], "#ffffff").toFixed(2)} against white`,
+  );
+});
+
+test("form controls and inactive step markers draw their boundary with --control-line", () => {
+  const selectors = [".field input", ".toolbar select", ".search-box", ".step-marker"];
+  for (const target of selectors) {
+    const bodies = ruleBodies((selector) =>
+      selector.split(",").some((part) => part.trim() === target),
+    );
+    assert.ok(bodies.length > 0, `a rule for ${target} exists`);
+    assert.ok(
+      bodies.some((body) => /border(-color)?\s*:[^;]*var\(--control-line\)/.test(body)),
+      `${target} uses var(--control-line) for its border`,
+    );
+  }
+});

@@ -40,7 +40,7 @@ export const serviceColors: Record<string, string> = {
 };
 
 // Category pill palette: kependudukan blue, sosial green, usaha amber, the rest grey.
-function categoryTone(category: string) {
+export function categoryTone(category: string) {
   const key = category.toLowerCase();
   if (key.includes("kependudukan")) return "kependudukan";
   if (key.includes("sosial")) return "sosial";
