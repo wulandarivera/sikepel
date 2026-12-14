@@ -68,6 +68,7 @@ test("focus ring stays visible on dark surfaces", () => {
     const outline = body.match(/outline\s*:\s*([^;]+);/);
     assert.ok(outline, "the rule declares outline");
     assert.doesNotMatch(outline[1], /none|\b0\b/);
+    assert.match(outline[1], /var\(--focus-ring-dark\)/);
   }
 });
 

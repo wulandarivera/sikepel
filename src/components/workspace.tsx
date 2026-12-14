@@ -22,7 +22,6 @@ import {
   History,
   Menu,
   MapPin,
-  LogOut,
   ChevronRight,
   X,
   Check,
@@ -41,6 +40,7 @@ import {
   SettingsPage,
 } from "./administration";
 import { Button } from "./ui/button";
+import { SidebarUser } from "./shell-parts";
 type Context = {
   user: User;
   villages: Row[];
@@ -190,19 +190,17 @@ export function Workspace() {
           >
             <Image
               src="/assets/icon.webp"
-              width={78}
-              height={78}
+              width={44}
+              height={44}
               alt=""
               priority
             />
-            <div className="sidebar-wordmark">
-              SIKE<span>PEL</span>
-            </div>
-            <small>
-              Sistem Informasi
-              <br />
-              Pelayanan Kelurahan
-            </small>
+            <span className="sidebar-brand-text">
+              <span className="sidebar-wordmark">
+                SIKE<span>PEL</span>
+              </span>
+              <small>Pelayanan Kelurahan</small>
+            </span>
           </Link>
           <nav aria-label="Navigasi utama">
             {nav
@@ -210,10 +208,10 @@ export function Workspace() {
               .map((n, i) => (
                 <div key={n.href}>
                   {i === 0 && (
-                    <div className="nav-section-label">MENU UTAMA</div>
+                    <div className="nav-section-label">Menu utama</div>
                   )}
                   {n.href === "template" && (
-                    <div className="nav-section-label">ADMINISTRASI</div>
+                    <div className="nav-section-label">Administrasi</div>
                   )}
                   <Link
                     href={"/app/" + n.href}
@@ -235,11 +233,11 @@ export function Workspace() {
                 </div>
               ))}
           </nav>
-          <div className="sidebar-footer">
-            Melayani Masyarakat
-            <br />
-            Membangun Kelurahan
-          </div>
+          <SidebarUser
+            name={user.name}
+            roleLabel={roleLabels[user.role]}
+            onLogout={logout}
+          />
         </aside>
         <div className="app-main">
           <header className="topbar">
@@ -255,7 +253,6 @@ export function Workspace() {
                 Pemerintah{" "}
                 {village?.city || data.settings?.city || "Kota Sejahtera"}
               </b>
-              <small>SIKEPEL · Sistem Informasi Pelayanan Kelurahan</small>
             </div>
             <div className="tenant-chip">
               <MapPin size={17} />
@@ -286,27 +283,6 @@ export function Workspace() {
                 <span>Kelurahan {village?.name}</span>
               )}
             </div>
-            <Link href="/app/profil" className="top-user">
-              <span className="avatar">
-                {user.name
-                  .split(" ")
-                  .slice(0, 2)
-                  .map((s) => s[0])
-                  .join("")}
-              </span>
-              <div>
-                <b>{user.name}</b>
-                <small>{roleLabels[user.role]}</small>
-              </div>
-            </Link>
-            <button
-              className="topbar-logout"
-              aria-label="Keluar"
-              title="Keluar"
-              onClick={logout}
-            >
-              <LogOut size={18} />
-            </button>
           </header>
           <main className="content" key={user.village_id || "all"}>
             {!allowed ? (
