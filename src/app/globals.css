@@ -31,7 +31,6 @@
   --chip-soft: #f1f4f9;
   --zero-ink: #c3ccdb;
   --usaha-soft: #fff3dd;
-  --usaha-ink: #a86400;
   --dot: #c7d4ec;
   --dot-gap: 16px;
   --focus-ring: #4f7fd1;
@@ -3029,7 +3028,7 @@ tbody tr:hover {
   color: var(--blue);
 }
 .dashboard-summary-value.tone-green {
-  color: var(--green);
+  color: var(--green-ink);
 }
 .dashboard-summary-label {
   display: block;
@@ -3038,13 +3037,13 @@ tbody tr:hover {
   font-size: 14px;
 }
 
-/* Section marker: amber line ending in a dot, green uppercase label. */
+/* Section marker: amber line ending in a dot, dark green uppercase label (AA on light). */
 .section-marker {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 14px;
-  color: var(--green);
+  color: var(--green-ink);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -3229,7 +3228,7 @@ tbody tr:hover {
 }
 .service-cat-usaha {
   background: var(--usaha-soft);
-  color: var(--usaha-ink);
+  color: var(--amber-ink);
 }
 .service-cat-lainnya {
   background: var(--chip-soft);
