@@ -115,3 +115,43 @@ test("form controls and inactive step markers draw their boundary with --control
     );
   }
 });
+
+// Status pills (Badge): each pair of --status-<name>-bg and --status-<name>-ink
+// must be declared in :root and reach the 4.5:1 text contrast minimum.
+function resolveToken(rootBlock: string, name: string, depth = 0): string {
+  assert.ok(depth < 5, `${name} resolves within 5 var() hops`);
+  const match = rootBlock.match(new RegExp(escapeRegExp(name) + "\\s*:\\s*([^;]+);"));
+  assert.ok(match, `${name} is declared in :root`);
+  const value = match[1].trim();
+  const alias = value.match(/^var\((--[\w-]+)\)$/);
+  if (alias) return resolveToken(rootBlock, alias[1], depth + 1);
+  assert.match(value, /^#[0-9a-f]{6}$/i, `${name} resolves to a 6-digit hex, got ${value}`);
+  return value;
+}
+
+test("status pill colors reach 4.5:1 text contrast", () => {
+  const rootBlock = ruleBodies((selector) => selector === ":root")[0];
+  for (const status of ["draft", "proses", "terbit", "batal"]) {
+    const bg = resolveToken(rootBlock, `--status-${status}-bg`);
+    const ink = resolveToken(rootBlock, `--status-${status}-ink`);
+    const ratio = contrast(bg, ink);
+    assert.ok(ratio >= 4.5, `${status}: ${ink} on ${bg} is ${ratio.toFixed(2)}:1`);
+  }
+});
+
+test("badges take their colors from the status tokens", () => {
+  const pairs: Array<[string, string]> = [
+    [".badge-DRAFT", "draft"],
+    [".badge-PREVIEW", "draft"],
+    [".badge-ISSUE_PENDING", "proses"],
+    [".badge-ISSUED", "terbit"],
+    [".badge-CANCELLED", "batal"],
+  ];
+  for (const [target, status] of pairs) {
+    const bodies = ruleBodies((selector) =>
+      selector.split(",").some((part) => part.trim() === target),
+    ).join("\n");
+    assert.match(bodies, new RegExp(`background\\s*:\\s*var\\(--status-${status}-bg\\)`), `${target} background`);
+    assert.match(bodies, new RegExp(`color\\s*:\\s*var\\(--status-${status}-ink\\)`), `${target} color`);
+  }
+});

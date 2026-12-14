@@ -12,6 +12,7 @@ import {
   FileText,
   XCircle,
   Info,
+  X,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { statusLabels, type Status } from "@/lib/types";
@@ -215,8 +216,13 @@ export function SearchBox({
         onChange={(e) => onChange(e.target.value)}
       />
       {value && (
-        <button aria-label="Hapus pencarian" onClick={() => onChange("")}>
-          ×
+        <button
+          type="button"
+          className="search-clear"
+          aria-label="Hapus pencarian"
+          onClick={() => onChange("")}
+        >
+          <X size={16} />
         </button>
       )}
     </div>
@@ -251,7 +257,9 @@ export function Pagination({
         >
           <ChevronLeft size={17} />
         </Button>
-        <span className="page-number">{page}</span>
+        <span className="page-number" aria-current="page">
+          {page}
+        </span>
         <Button
           variant="outline"
           size="icon"

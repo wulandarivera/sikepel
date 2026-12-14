@@ -221,7 +221,104 @@ async function serviceFlow() {
     await pdfReady();
     await shoot(page, "service-done", viewport.width);
   }
+
+  await residentsAndArchive(page, resident, draft.id);
   await context.close();
+}
+
+// Every table scrolls inside its own container, and the page title on the
+// blue band is not clipped by a parent container.
+async function checkTablesAndTitle(page, name, width) {
+  const wraps = await page.locator(".table-wrap").evaluateAll((nodes) =>
+    nodes.map((wrap) => ({
+      overflowX: getComputedStyle(wrap).overflowX,
+      inside: wrap.getBoundingClientRect().right <= document.documentElement.clientWidth + 1,
+    })),
+  );
+  for (const wrap of wraps) {
+    assert.equal(wrap.overflowX, "auto", `${name} .table-wrap overflow-x at ${width}px`);
+    assert.ok(wrap.inside, `${name} .table-wrap stays inside the viewport at ${width}px`);
+  }
+  const title = await page.locator(".page-header h1").evaluate((h1) => {
+    const r = h1.getBoundingClientRect();
+    let clipped = false;
+    for (let el = h1.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const box = el.getBoundingClientRect();
+      if (r.top < box.top - 1 || r.left < box.left - 1 || r.right > box.right + 1) clipped = true;
+    }
+    return { clipped, left: r.left, right: r.right, fits: h1.scrollWidth <= h1.clientWidth + 1 };
+  });
+  assert.ok(!title.clipped && title.fits && title.left >= 0 && title.right <= width + 1, `${name} title is clipped at ${width}px: ${JSON.stringify(title)}`);
+  report.cases.push(`${name} ${width}px: ${wraps.length} table(s) scroll inside .table-wrap, title not clipped`);
+}
+
+// Letter numbers in tables: blue, bold, on one line, tabular figures.
+async function checkLetterNumbers(page, name) {
+  const cells = await page.locator("td.letter-number").evaluateAll((nodes) =>
+    nodes.map((td) => {
+      const style = getComputedStyle(td);
+      return {
+        text: td.firstChild?.textContent,
+        color: style.color,
+        weight: style.fontWeight,
+        wrap: style.whiteSpace,
+        numeric: style.fontVariantNumeric,
+      };
+    }),
+  );
+  assert.ok(cells.length > 0, `${name} shows at least one letter number`);
+  for (const cell of cells) {
+    assert.equal(cell.color, "rgb(35, 82, 161)", `${name} letter number ${cell.text} is --blue`);
+    assert.equal(cell.weight, "700", `${name} letter number ${cell.text} is bold`);
+    assert.equal(cell.wrap, "nowrap", `${name} letter number ${cell.text} does not wrap`);
+    assert.match(cell.numeric, /tabular-nums/, `${name} letter number ${cell.text} uses tabular figures`);
+  }
+  report.cases.push(`${name}: ${cells.length} letter number(s) blue, 700, nowrap, tabular-nums`);
+}
+
+// Residents list and detail, archive list and one archived letter.
+async function residentsAndArchive(page, resident, letterId) {
+  for (const viewport of viewports) {
+    const width = viewport.width;
+    await page.setViewportSize(viewport);
+
+    await page.goto(base + "/app/penduduk");
+    await page.getByRole("heading", { level: 1, name: "Data Penduduk", exact: true }).waitFor();
+    await page.locator(".table-wrap table").waitFor();
+    await checkTablesAndTitle(page, "residents", width);
+    await shoot(page, "residents", width);
+
+    await page.goto(base + "/app/penduduk/" + resident.id);
+    await page.getByRole("heading", { level: 1, name: resident.name, exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Riwayat Surat", exact: true }).waitFor();
+    await page.locator(".table-wrap table").waitFor();
+    await checkTablesAndTitle(page, "resident-detail", width);
+    await checkLetterNumbers(page, "resident-detail");
+    await shoot(page, "resident-detail", width);
+
+    await page.goto(base + "/app/arsip");
+    await page.getByRole("heading", { name: "Arsip Surat", exact: true }).waitFor();
+    await page.locator(".table-wrap table").waitFor();
+    await checkTablesAndTitle(page, "archive", width);
+    await checkLetterNumbers(page, "archive");
+    await shoot(page, "archive", width);
+
+    await page.goto(base + "/app/arsip/" + letterId);
+    await page.getByRole("heading", { name: "Detail Arsip Surat", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Informasi Surat", exact: true }).waitFor();
+    await page.waitForFunction(
+      () => {
+        const canvas = document.querySelector(".pdf-pages canvas");
+        return canvas && canvas.width > 100 && canvas.style.visibility === "visible";
+      },
+      null,
+      { timeout: 120000 },
+    );
+    await checkTablesAndTitle(page, "archive-detail", width);
+    await shoot(page, "archive-detail", width);
+  }
 }
 
 const report = { passed: false, cases: [], screenshots: [], pageErrors: [], fontRequests: [] };
