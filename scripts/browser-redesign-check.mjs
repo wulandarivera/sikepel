@@ -142,6 +142,15 @@ async function serviceFlow() {
     await page.getByRole("heading", { name: "Buat Surat", exact: true }).waitFor();
     await page.getByRole("region", { name: "Checklist persyaratan" }).waitFor();
     assert.ok(await page.getByLabel("Fotokopi KTP pemohon (Wajib)", { exact: true }).isVisible(), "mandatory requirement keeps its accessible name");
+    // Stepper: the current step is marked, and every label stays in the
+    // accessibility tree even where narrow screens hide it visually.
+    const steps = page.getByRole("list", { name: "Langkah 3 dari 4" });
+    assert.equal(await steps.locator('[aria-current="step"] .step-label').innerText(), "Data Surat", "active step has aria-current=step");
+    const stepTree = (await steps.ariaSnapshot()).replace(/\s+,/g, ",");
+    for (const label of ["Jenis Surat, selesai", "Penduduk, selesai", "Data Surat", "Pratinjau"]) {
+      assert.ok(stepTree.includes(label), `step "${label}" is in the accessibility tree at ${viewport.width}px: ${stepTree}`);
+    }
+    report.cases.push(`${viewport.width}px: stepper marks the current step and exposes all four labels`);
     await shoot(page, "service-form", viewport.width);
   }
 
@@ -178,8 +187,19 @@ async function serviceFlow() {
     await pdfReady();
     await shoot(page, "service-preview", viewport.width);
 
-    await page.getByRole("button", { name: "Terbitkan Surat", exact: true }).click();
+    const issueButton = page.getByRole("button", { name: "Terbitkan Surat", exact: true });
+    assert.ok(
+      await issueButton.evaluate((el) => el.classList.contains("button-primary-action")),
+      "Terbitkan Surat uses .button-primary-action",
+    );
+    await issueButton.click();
     const dialog = page.getByRole("dialog");
+    assert.ok(
+      await dialog
+        .getByRole("button", { name: "Terbitkan Surat", exact: true })
+        .evaluate((el) => el.classList.contains("button-primary-action")),
+      "confirm Terbitkan Surat uses .button-primary-action",
+    );
     await dialog.waitFor();
     await shoot(page, "service-confirm", viewport.width, { fullPage: false });
     await dialog.getByRole("button", { name: "Kembali", exact: true }).click();

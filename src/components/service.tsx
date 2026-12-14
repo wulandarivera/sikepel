@@ -61,17 +61,26 @@ import {
 } from "./service-stat-card";
 function Steps({ step }: { step: number }) {
   return (
-    <div className="steps" aria-label={`Langkah ${step + 1} dari 4`}>
+    <div
+      className="steps"
+      role="list"
+      aria-label={`Langkah ${step + 1} dari 4`}
+    >
       {["Jenis Surat", "Penduduk", "Data Surat", "Pratinjau"].map((s, i) => (
         <div
           key={s}
+          role="listitem"
           className={`step ${step === i ? "active" : step > i ? "done" : ""}`}
           aria-current={step === i ? "step" : undefined}
         >
-          <span className="step-marker">
+          <span className="step-marker" aria-hidden="true">
             {step > i ? <Check size={15} strokeWidth={3} /> : i + 1}
           </span>
-          <span className="step-label">{s}</span>
+          {/* Narrow screens hide non-active labels visually only, so they stay in the accessibility tree. */}
+          <span className="step-label">
+            {s}
+            {step > i && <span className="visually-hidden">, selesai</span>}
+          </span>
         </div>
       ))}
     </div>
