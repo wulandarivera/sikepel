@@ -2,10 +2,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  FileText,
   CalendarDays,
   FolderOpen,
-  Users,
   ChartNoAxesCombined,
   ChartPie,
   Clock,
@@ -13,14 +11,9 @@ import {
   ChevronRight,
   Download,
   Building2,
-  Home,
-  Briefcase,
-  Heart,
-  UserCheck,
-  Contact,
-  Truck,
-  Coins,
   Calendar,
+  FilePen,
+  Hourglass,
 } from "lucide-react";
 import { useApp } from "./workspace";
 import {
@@ -33,35 +26,8 @@ import {
   Badge,
 } from "./common";
 import { Button } from "./ui/button";
+import { ServiceStatCard } from "./service-stat-card";
 import { dateID, type Row } from "@/lib/types";
-
-const serviceIcons: Record<string, any> = {
-  domisili: Home,
-  "tidak-mampu": Users,
-  usaha: Briefcase,
-  penghasilan: Coins,
-  "belum-memiliki-rumah": Building2,
-  "belum-menikah": UserCheck,
-  "suami-istri": Users,
-  pindah: Truck,
-  ktp: Contact,
-  nikah: Heart,
-  umum: FileText,
-};
-
-const serviceColors: Record<string, string> = {
-  domisili: "blue",
-  "tidak-mampu": "green",
-  usaha: "green",
-  penghasilan: "orange",
-  "belum-memiliki-rumah": "purple",
-  "belum-menikah": "orange",
-  "suami-istri": "pink",
-  pindah: "pink",
-  ktp: "blue",
-  nikah: "pink",
-  umum: "blue",
-};
 
 export function LetterTable({ items }: { items: Row[] }) {
   return (
@@ -195,44 +161,60 @@ export function Dashboard() {
         }
         description={`Ringkasan informasi pelayanan ${village ? "di Kelurahan " + village.name : "seluruh kelurahan"}`}
         action={
-          <div className="dashboard-welcome">
-            {new Date().toLocaleDateString("id-ID", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
-            <p>Selamat bekerja, {user.name.split(" ")[0]}!</p>
-          </div>
+          <>
+            <div className="dashboard-welcome">
+              {new Date().toLocaleDateString("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+              <p>Selamat bekerja, {user.name.split(" ")[0]}!</p>
+            </div>
+            {user.role !== "PIMPINAN" && village && (
+              <Button asChild className="button-primary-action dashboard-cta">
+                <Link href="/app/pelayanan/baru/jenis-surat">
+                  <Plus size={18} />
+                  Buat Pelayanan
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
-      <div className="row" style={{ marginBottom: 20 }}>
-        {user.role !== "PIMPINAN" && village && (
-          <Button asChild>
-            <Link href="/app/pelayanan/baru/jenis-surat">
-              <Plus size={18} />
-              Buat Pelayanan
-            </Link>
-          </Button>
-        )}
-        <div className="spacer" />
-        {village && (
-          <div className="row">
-            <Link className="pill pill-orange" href="/app/arsip?status=DRAFT">
-              {stats.drafts} draft
-            </Link>
-            <Link
-              className="pill pill-blue"
-              href="/app/arsip?status=ISSUE_PENDING"
-            >
-              {stats.pending} diproses
-            </Link>
-          </div>
-        )}
-      </div>
+      {village && (
+        <section className="dashboard-summary" aria-label="Ringkasan pelayanan">
+          <Link className="dashboard-summary-item" href="/app/arsip?status=DRAFT">
+            <span className="dashboard-summary-icon tone-blue" aria-hidden="true">
+              <FilePen size={23} />
+            </span>
+            <span>
+              <b className="dashboard-summary-value tone-blue">
+                {Number(stats.drafts ?? 0).toLocaleString("id-ID")}
+              </b>
+              <span className="dashboard-summary-label">Draft</span>
+            </span>
+          </Link>
+          <Link
+            className="dashboard-summary-item"
+            href="/app/arsip?status=ISSUE_PENDING"
+          >
+            <span className="dashboard-summary-icon tone-green" aria-hidden="true">
+              <Hourglass size={23} />
+            </span>
+            <span>
+              <b className="dashboard-summary-value tone-green">
+                {Number(stats.pending ?? 0).toLocaleString("id-ID")}
+              </b>
+              <span className="dashboard-summary-label">Diproses</span>
+            </span>
+          </Link>
+        </section>
+      )}
 
-      {/* JUMLAH SURAT BERDASARKAN JENIS PELAYANAN & FILTER HARI, BULAN, TAHUN */}
+      {/* Surat per jenis layanan, dengan filter hari, bulan, tahun */}
       <div className="dashboard-filter-section">
+        <div className="section-marker">Surat per jenis layanan</div>
         <div className="dashboard-filter-bar">
           <div className="dashboard-filter-left">
             <div className="filter-period-tabs">
@@ -343,48 +325,9 @@ export function Dashboard() {
         </div>
 
         <div className="services-stats-grid">
-          {(data.services || []).map((s: any) => {
-            const Icon = serviceIcons[s.slug] || FileText;
-            const color = serviceColors[s.slug] || "blue";
-            const count = Number(s.count) || 0;
-            const cleanName = s.name.replace("Surat Keterangan ", "Keterangan ");
-            return (
-              <div
-                className={`card stat-card service-stat-card ${count > 0 ? "has-count" : "zero-count"}`}
-                key={s.id}
-              >
-                <div className={`stat-icon pill-${color}`}>
-                  <Icon size={22} />
-                </div>
-                <div className="service-stat-content">
-                  <div className="service-stat-header">
-                    <span className="service-stat-code">{s.code || "SURAT"}</span>
-                    <span
-                      className={`pill pill-${color}`}
-                      style={{ fontSize: 10, padding: "2px 8px" }}
-                    >
-                      {s.category || "Pelayanan"}
-                    </span>
-                  </div>
-                  <div className="service-stat-title" title={s.name}>
-                    {cleanName}
-                  </div>
-                  <div className="service-stat-value">
-                    {count.toLocaleString("id-ID")}
-                  </div>
-                  <div className="service-stat-note">
-                    {count > 0 ? (
-                      <span style={{ color: "#009866", fontWeight: 600 }}>
-                        ● {count} surat terbit
-                      </span>
-                    ) : (
-                      <span>Belum ada surat</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+          {(data.services || []).map((s: any) => (
+            <ServiceStatCard service={s} key={s.id} />
+          ))}
         </div>
       </div>
       <div className="dashboard-charts">
@@ -408,10 +351,10 @@ export function Dashboard() {
                 </div>
               ))}
             </div>
-            {months.map((m) => (
+            {months.map((m, i) => (
               <div className="chart-column" key={m.key}>
                 <div
-                  className="chart-bar"
+                  className={`chart-bar${i === months.length - 1 ? " chart-bar-now" : ""}`}
                   style={{ height: Math.max(2, (m.count / max) * 100) + "%" }}
                 >
                   <span>{m.count}</span>
@@ -444,16 +387,10 @@ export function Dashboard() {
                     </div>
                     <div className="progress-track">
                       <div
+                        className={`progress-fill-${["blue", "green", "orange", "purple", "pink"][i]}`}
                         style={{
                           width:
                             Math.max(3, (p.count / stats.issued) * 100) + "%",
-                          background: [
-                            "#168dff",
-                            "#09c28c",
-                            "#ffac32",
-                            "#966cff",
-                            "#fa6086",
-                          ][i],
                         }}
                       />
                     </div>
@@ -470,40 +407,39 @@ export function Dashboard() {
         </Card>
       </div>
       {village ? (
-        <Card
-          title="Surat Terbaru"
-          description={`Aktivitas pelayanan terakhir di Kelurahan ${village.name}`}
-          icon={<Clock size={23} />}
-          action={
-            <Link
-              className="text-button row"
-              href="/app/arsip"
-              style={{ fontSize: 12 }}
-            >
-              Lihat Semua
-              <ChevronRight size={15} />
-            </Link>
-          }
-        >
-          {recent.data?.items.length ? (
-            <LetterTable items={recent.data.items.slice(0, 5)} />
-          ) : (
-            <Empty
-              title="Mulai pelayanan pertama Anda"
-              description="Pilih jenis surat, temukan penduduk, lalu terbitkan surat."
-              action={
-                user.role !== "PIMPINAN" ? (
-                  <Button asChild>
-                    <Link href="/app/pelayanan/baru/jenis-surat">
-                      <Plus size={16} />
-                      Buat Pelayanan
-                    </Link>
-                  </Button>
-                ) : undefined
-              }
-            />
-          )}
-        </Card>
+        <>
+          <div className="section-marker">Aktivitas pelayanan</div>
+          <Card
+            title="Surat Terbaru"
+            description={`Aktivitas pelayanan terakhir di Kelurahan ${village.name}`}
+            icon={<Clock size={23} />}
+            action={
+              <Link className="text-button row card-link" href="/app/arsip">
+                Lihat Semua
+                <ChevronRight size={15} />
+              </Link>
+            }
+          >
+            {recent.data?.items.length ? (
+              <LetterTable items={recent.data.items.slice(0, 5)} />
+            ) : (
+              <Empty
+                title="Mulai pelayanan pertama Anda"
+                description="Pilih jenis surat, temukan penduduk, lalu terbitkan surat."
+                action={
+                  user.role !== "PIMPINAN" ? (
+                    <Button asChild>
+                      <Link href="/app/pelayanan/baru/jenis-surat">
+                        <Plus size={16} />
+                        Buat Pelayanan
+                      </Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </Card>
+        </>
       ) : (
         <Card
           title="Ringkasan Kelurahan"

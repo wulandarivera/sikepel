@@ -26,30 +26,9 @@ const env = {
   SUPABASE_URL: "",
   PDF_CONVERTER_URL: "",
 };
-execFileSync(process.execPath, ["--import", "tsx", "tests/seed-fixtures.ts"], { env, stdio: "pipe" });
-execFileSync(
-  process.execPath,
-  [
-    "--import",
-    "tsx",
-    "--input-type=module",
-    "-e",
-    "import {getDB} from './src/server/db.ts'; import {initializeSetup} from './src/server/setup.ts'; const db=await getDB(); await initializeSetup(db,'isolated-fixture-only'); await db.query(\"UPDATE villages SET name=$1 WHERE code='SKN'\",[process.env.LONG_VILLAGE]); await db.close();",
-  ],
-  { env: { ...env, LONG_VILLAGE: longVillage }, stdio: "pipe" },
-);
-const password = (await fs.readFile(path.join(root, "AKSES-LOKAL.txt"), "utf8")).match(
-  /Kata sandi semua akun contoh: (.+)/,
-)[1];
 const base = "http://127.0.0.1:3099";
-const server = spawn(
-  process.execPath,
-  ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3099"],
-  { env, stdio: "pipe" },
-);
+let server;
 let serverOutput = "";
-server.stdout.on("data", (d) => (serverOutput += d));
-server.stderr.on("data", (d) => (serverOutput += d));
 
 async function launch() {
   try {
@@ -62,7 +41,31 @@ async function launch() {
 
 const report = { passed: false, cases: [], screenshots: [], pageErrors: [], fontRequests: [] };
 let browser;
+let password;
 try {
+  execFileSync(process.execPath, ["--import", "tsx", "tests/seed-fixtures.ts"], { env, stdio: "pipe" });
+  execFileSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      "import {getDB} from './src/server/db.ts'; import {initializeSetup} from './src/server/setup.ts'; const db=await getDB(); await initializeSetup(db,'isolated-fixture-only'); await db.query(\"UPDATE villages SET name=$1 WHERE code='SKN'\",[process.env.LONG_VILLAGE]); await db.close();",
+    ],
+    { env: { ...env, LONG_VILLAGE: longVillage }, stdio: "pipe" },
+  );
+  password = (await fs.readFile(path.join(root, "AKSES-LOKAL.txt"), "utf8")).match(
+    /Kata sandi semua akun contoh: (.+)/,
+  )[1];
+  server = spawn(
+    process.execPath,
+    ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3099"],
+    { env, stdio: "pipe" },
+  );
+  server.stdout.on("data", (d) => (serverOutput += d));
+  server.stderr.on("data", (d) => (serverOutput += d));
+
   let ready = false;
   for (let i = 0; i < 100; i++) {
     try {
@@ -107,6 +110,34 @@ try {
       inside: chip.getBoundingClientRect().right <= document.documentElement.clientWidth + 1,
     }));
 
+  // Every per-service card fits its own width and shows its full title:
+  // no horizontal overflow and no ellipsis or line clamp hiding the name.
+  async function checkServiceCards(width) {
+    const cards = await page.locator(".service-stat-card").evaluateAll((nodes) =>
+      nodes.map((card) => {
+        const title = card.querySelector(".service-stat-title");
+        const style = getComputedStyle(title);
+        return {
+          name: title.getAttribute("title"),
+          text: title.textContent,
+          fits: card.scrollWidth <= card.clientWidth + 1,
+          titleFits: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
+          ellipsis: style.textOverflow === "ellipsis",
+          clamp: style.webkitLineClamp && style.webkitLineClamp !== "none",
+        };
+      }),
+    );
+    assert.ok(cards.length >= 11, `expected the 11 service cards, found ${cards.length}`);
+    for (const card of cards) {
+      assert.ok(card.fits, `service card "${card.name}" overflows at ${width}px`);
+      assert.ok(card.titleFits && !card.ellipsis && !card.clamp, `service card title "${card.name}" is cut at ${width}px`);
+    }
+    for (const long of ["Keterangan Belum Memiliki Rumah", "Surat Pengantar Nikah (N1)"]) {
+      assert.ok(cards.some((c) => c.text === long), `card "${long}" is rendered in full`);
+    }
+    report.cases.push(`${width}px: ${cards.length} service cards fit, titles not truncated`);
+  }
+
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     for (const screen of screens) {
@@ -127,6 +158,7 @@ try {
       );
       assert.match(metrics.font, /Anek/, `${screen.name} body font is ${metrics.font}`);
       report.cases.push(`${screen.name} ${viewport.width}px: no horizontal overflow, Anek font`);
+      if (screen.name === "dashboard") await checkServiceCards(viewport.width);
     }
 
     await page.goto(base + "/app/dashboard");
@@ -173,11 +205,20 @@ try {
   assert.deepEqual(report.pageErrors, [], "no page errors");
   assert.deepEqual(report.fontRequests, [], "no Google Fonts requests");
   report.passed = true;
+} catch (error) {
+  report.passed = false;
+  report.error = error.message;
+  process.exitCode = 1;
+  throw error;
+} finally {
+  await fs.mkdir(outDir, { recursive: true });
   await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
-} finally {
   await browser?.close();
-  server.kill();
-  await new Promise((r) => server.once("exit", r));
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((r) => server.once("exit", r));
+    server.kill();
+    await exited;
+  }
   await fs.rm(root, { recursive: true, force: true });
 }
