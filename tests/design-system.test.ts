@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -154,4 +154,76 @@ test("badges take their colors from the status tokens", () => {
     assert.match(bodies, new RegExp(`background\\s*:\\s*var\\(--status-${status}-bg\\)`), `${target} background`);
     assert.match(bodies, new RegExp(`color\\s*:\\s*var\\(--status-${status}-ink\\)`), `${target} color`);
   }
+});
+
+// Task 9: cleanup. Colors live in :root tokens only.
+const documentPreview = (selector: string) => /template-preview|doc-/.test(selector);
+
+test("colors live only in tokens", () => {
+  const found: string[] = [];
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1].trim();
+    if (selector === ":root" || documentPreview(selector)) continue;
+    for (const hex of match[2].matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
+      const value = hex[0].toLowerCase();
+      if (value === "#fff" || value === "#ffffff" || value.length === 9) continue;
+      found.push(`${selector.split("\n").pop()} ${value}`);
+    }
+  }
+  assert.deepEqual(found, [], `hex colors outside :root:\n${found.join("\n")}`);
+});
+
+test("color declarations outside :root use tokens, not the white or black keywords", () => {
+  const found: string[] = [];
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1].trim();
+    if (selector === ":root" || documentPreview(selector)) continue;
+    for (const decl of match[2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) {
+      if (!/color|background|border|outline|fill|stroke|shadow/.test(decl[1])) continue;
+      if (/\b(white|black)\b/.test(decl[2])) found.push(`${selector.split("\n").pop()} ${decl[1]}: ${decl[2]}`);
+    }
+  }
+  assert.deepEqual(found, [], `color keywords outside :root:\n${found.join("\n")}`);
+});
+
+function componentFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...componentFiles(path));
+    else if (entry.name.endsWith(".tsx")) out.push(path);
+  }
+  return out;
+}
+
+test("components carry no hardcoded hex colors", () => {
+  const found: string[] = [];
+  for (const file of componentFiles(join(root, "src/components"))) {
+    if (file.endsWith("template-editor-modal.tsx")) continue;
+    const source = readFileSync(file, "utf8");
+    for (const hex of source.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) found.push(`${file} ${hex[0]}`);
+  }
+  assert.deepEqual(found, []);
+});
+
+test("legacy token aliases removed", () => {
+  for (const alias of ["--teal", "--radius", "--navy", "--bg"]) {
+    assert.doesNotMatch(css, new RegExp(escapeRegExp(alias) + "\\s*:"), `${alias} is still defined`);
+  }
+});
+
+function colorOf(target: string, property = "color") {
+  const body = ruleBodies((selector) =>
+    selector.split(",").some((part) => part.trim() === target),
+  ).join("\n");
+  const match = body.match(new RegExp(`(?:^|[;\\s])${property}\\s*:\\s*var\\((--[\\w-]+)\\)\\s*;`));
+  assert.ok(match, `${target} declares ${property} with a token`);
+  return match[1];
+}
+
+test("content footer uses slate text at a readable size", () => {
+  assert.equal(colorOf(".content-footer"), "--slate");
+  const body = ruleBodies((selector) => selector === ".content-footer").join("\n");
+  const size = body.match(/font-size\s*:\s*(\d+)px/);
+  assert.ok(size && Number(size[1]) >= 12, "footer text is at least 12px");
 });

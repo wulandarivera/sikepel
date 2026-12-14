@@ -96,7 +96,7 @@ test("dialog uses the panel radius, a navy overlay and an 800 title", () => {
 test("PDF viewer has a white toolbar and a neutral grey page desk", () => {
   assert.match(css, /--pdf-desk\s*:\s*#e9edf3\s*;/, "--pdf-desk token in :root");
   assert.match(bodiesFor(".pdf-pages"), /background\s*:\s*var\(--pdf-desk\)/);
-  assert.match(bodiesFor(".pdf-controls"), /background\s*:\s*white/);
+  assert.match(bodiesFor(".pdf-controls"), /background\s*:\s*var\(--surface\)/);
   assert.match(bodiesFor(".pdf-controls .button"), /border\s*:\s*1px solid var\(--control-line\)/);
 });
 
