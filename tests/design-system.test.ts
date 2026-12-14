@@ -174,13 +174,23 @@ test("colors live only in tokens", () => {
 });
 
 test("color declarations outside :root use tokens, not the white or black keywords", () => {
+  const sources = [
+    { file: "src/app/globals.css", text: css },
+    {
+      file: "src/components/setup-wizard.module.css",
+      text: readFileSync(join(root, "src/components/setup-wizard.module.css"), "utf8"),
+    },
+  ];
   const found: string[] = [];
-  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const selector = match[1].trim();
-    if (selector === ":root" || documentPreview(selector)) continue;
-    for (const decl of match[2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) {
-      if (!/color|background|border|outline|fill|stroke|shadow/.test(decl[1])) continue;
-      if (/\b(white|black)\b/.test(decl[2])) found.push(`${selector.split("\n").pop()} ${decl[1]}: ${decl[2]}`);
+  for (const { file, text } of sources) {
+    for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = match[1].trim();
+      if (selector === ":root" || documentPreview(selector)) continue;
+      for (const decl of match[2].matchAll(/([\w-]+)\s*:\s*([^;]+);/g)) {
+        if (!/color|background|border|outline|fill|stroke|shadow/.test(decl[1])) continue;
+        if (/\b(white|black)\b/.test(decl[2]))
+          found.push(`${file} ${selector.split("\n").pop()} ${decl[1]}: ${decl[2]}`);
+      }
     }
   }
   assert.deepEqual(found, [], `color keywords outside :root:\n${found.join("\n")}`);
