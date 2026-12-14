@@ -83,26 +83,63 @@ export function TemplateEditorModal({
   const initializedRef = useRef(false);
   const windowRef = useRef<HTMLDivElement | null>(null);
 
-  // Move focus into the editor window when it opens.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const menusOpenRef = useRef(false);
+  menusOpenRef.current = !!activeMenu || showVariableDropdown;
+
+  // Move focus into the editor window when it opens, and give it back to
+  // the control that opened the editor when it closes.
   useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
     windowRef.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
   }, []);
 
-  // Escape closes an open menu first, then the editor itself.
+  // Keyboard handling for the modal:
+  // - Tab and Shift+Tab cycle through the controls inside the editor window.
+  // - Escape closes an open menu first, then the editor, but never while
+  //   composing text, typing in the document sheet, or using a native select.
   useEffect(() => {
+    const focusable =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape") return;
+      const win = windowRef.current;
+      if (!win) return;
+      if (e.key === "Tab") {
+        const items = Array.from(win.querySelectorAll<HTMLElement>(focusable)).filter(
+          (el) => el.getClientRects().length > 0,
+        );
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        const inside = !!active && win.contains(active) && active !== win;
+        if (e.shiftKey && (!inside || active === first)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (!inside || active === last)) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (e.key !== "Escape" || e.isComposing) return;
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (target?.closest(".editable-doc-content") || target?.tagName === "SELECT") return;
       e.preventDefault();
-      if (activeMenu || showVariableDropdown) {
+      if (menusOpenRef.current) {
         setActiveMenu(null);
         setShowVariableDropdown(false);
         return;
       }
-      onClose();
+      onCloseRef.current();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [activeMenu, showVariableDropdown, onClose]);
+  }, []);
 
   // Load editor data
   useEffect(() => {

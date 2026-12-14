@@ -384,9 +384,41 @@ async function administration(page) {
     );
     assert.ok(covered, `template editor backdrop covers the sidebar at ${width}px`);
     await shoot(page, "admin-template-editor", width, { fullPage: false });
+
+    // Escape while typing in the document sheet does not close the editor.
+    await editor.locator(".editable-doc-content").click();
+    assert.ok(await page.evaluate(() => !!document.activeElement?.closest(".editable-doc-content")), "sheet has focus");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    assert.ok(await editor.isVisible(), `Escape inside the sheet keeps the editor open at ${width}px`);
+
+    // Tab and Shift+Tab stay inside the editor window.
+    const focusInside = () =>
+      page.evaluate(() => {
+        const win = document.querySelector(".template-editor-window");
+        return !!win && win.contains(document.activeElement) && document.activeElement !== win;
+      });
+    let tabs = 0;
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await editor.locator(".lo-titlebar-close-btn").focus();
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press(key);
+        tabs++;
+        assert.ok(await focusInside(), `${key} #${i + 1} keeps focus inside the editor at ${width}px`);
+      }
+    }
+
+    // Escape from a toolbar control closes the editor and returns focus to Edit.
+    await editor.locator(".lo-titlebar-close-btn").focus();
     await page.keyboard.press("Escape");
     await editor.waitFor({ state: "hidden" });
-    report.cases.push(`template editor ${width}px: dialog visible, white Times New Roman sheet, closed with Escape`);
+    const returned = await firstRow
+      .getByRole("button", { name: "Edit", exact: true })
+      .evaluate((el) => el === document.activeElement);
+    assert.ok(returned, `focus returns to the Edit button at ${width}px`);
+    report.cases.push(
+      `template editor ${width}px: dialog visible, white Times New Roman sheet, Escape ignored in the sheet, ${tabs} Tab presses stay inside, Escape closes and focus returns to Edit`,
+    );
 
     // Delete confirmation uses the destructive button; Batal leaves the row in place.
     await firstRow.getByRole("button", { name: /^Hapus / }).click();

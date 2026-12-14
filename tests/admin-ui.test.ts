@@ -40,11 +40,6 @@ test("template editor renders as a labelled modal dialog", async () => {
   assert.ok(html.includes(`id="${labelledBy[1]}"`), "label element exists");
 });
 
-test("template editor closes on Escape", () => {
-  const source = read("src/components/template-editor-modal.tsx");
-  assert.match(source, /"Escape"/);
-});
-
 test("editor, template, report and audit rules use tokens, not literal hex", () => {
   const editorSelector = /^(\.template-|\.libreoffice-|\.lo-|\.a4-|\.editor-|\.variable-|\.var-|\.ruler-|\.validation-|\.sync-banner|\.activate-checkbox|\.kop-|\.editable-doc|\.preview-doc|\.upload-box|\.placeholder-list|\.report-|\.audit-|\.admin-)/;
   const bodies = ruleBodies((selector) => selector.split(",").some((s) => editorSelector.test(s.trim())));
