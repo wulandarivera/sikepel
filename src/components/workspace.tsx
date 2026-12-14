@@ -5,6 +5,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -132,6 +133,38 @@ export function Workspace() {
     }
   }, [message]);
   useEffect(() => setMenu(false), [path]);
+  // Mobile drawer focus: opening moves focus to Tutup navigasi, Escape
+  // closes, and closing returns focus to Buka navigasi when focus was in the
+  // drawer (it would otherwise fall to <body> once the drawer is hidden).
+  const menuButton = useRef<HTMLButtonElement>(null),
+    closeButton = useRef<HTMLButtonElement>(null),
+    sidebarRef = useRef<HTMLElement>(null),
+    wasOpen = useRef(false);
+  useEffect(() => {
+    if (menu) {
+      wasOpen.current = true;
+      closeButton.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setMenu(false);
+      };
+      document.addEventListener("keydown", onKey);
+      return () => document.removeEventListener("keydown", onKey);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      const active = document.activeElement;
+      if (!active || active === document.body || sidebarRef.current?.contains(active))
+        menuButton.current?.focus();
+    }
+  }, [menu]);
+  // The drawer only exists below 980px; leaving that width closes it so the
+  // inert page behind it is restored.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 981px)");
+    const onChange = () => wide.matches && setMenu(false);
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, []);
   if (error)
     return (
       <div className="error-page">
@@ -177,8 +210,13 @@ export function Workspace() {
           className={`mobile-shade ${menu ? "open" : ""}`}
           onClick={() => setMenu(false)}
         />
-        <aside className={`sidebar ${menu ? "open" : ""}`}>
+        <aside
+          id="app-sidebar"
+          ref={sidebarRef}
+          className={`sidebar ${menu ? "open" : ""}`}
+        >
           <button
+            ref={closeButton}
             className="mobile-close"
             aria-label="Tutup navigasi"
             onClick={() => setMenu(false)}
@@ -241,12 +279,15 @@ export function Workspace() {
             onLogout={logout}
           />
         </aside>
-        <div className="app-main">
+        <div className="app-main" inert={menu}>
           <header className="topbar">
             <button
+              ref={menuButton}
               className="topbar-menu"
               onClick={() => setMenu(!menu)}
               aria-label="Buka navigasi"
+              aria-expanded={menu}
+              aria-controls="app-sidebar"
             >
               <Menu size={22} />
             </button>

@@ -722,8 +722,46 @@ try {
       const file = path.join(outDir, `drawer-${viewport.width}.png`);
       await page.screenshot({ path: file });
       report.screenshots.push(path.relative(process.cwd(), file));
-      await page.getByRole("button", { name: "Tutup navigasi" }).click();
       report.cases.push(`${viewport.width}px: drawer opens with SidebarUser and logout`);
+
+      // Drawer focus management: open moves focus to Tutup navigasi and keeps
+      // Tab inside the drawer; Escape and Tutup navigasi close it and return
+      // focus to Buka navigasi; aria-expanded follows the state.
+      const menuButton = page.locator(".topbar-menu");
+      const focusState = () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          return {
+            label: el?.getAttribute("aria-label") || el?.tagName,
+            inSidebar: !!el?.closest(".sidebar"),
+            isMenu: el === document.querySelector(".topbar-menu"),
+          };
+        });
+      const closed = () =>
+        page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).visibility === "hidden");
+      assert.equal(await menuButton.getAttribute("aria-expanded"), "true", "menu button aria-expanded=true when open");
+      const controls = await menuButton.getAttribute("aria-controls");
+      assert.ok(controls && (await page.locator(`#${controls}.sidebar`).count()) === 1, `aria-controls names the drawer: ${controls}`);
+      assert.equal((await focusState()).label, "Tutup navigasi", "opening the drawer focuses Tutup navigasi");
+      const drawerTabs = [];
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press("Tab");
+        drawerTabs.push(await focusState());
+      }
+      assert.ok(drawerTabs.every((f) => f.inSidebar), `Tab stays inside the open drawer: ${JSON.stringify(drawerTabs)}`);
+      await page.keyboard.press("Escape");
+      await closed();
+      assert.equal(await menuButton.getAttribute("aria-expanded"), "false", "menu button aria-expanded=false when closed");
+      assert.ok((await focusState()).isMenu, `Escape returns focus to Buka navigasi: ${JSON.stringify(await focusState())}`);
+      await page.keyboard.press("Enter");
+      await page.locator(".sidebar.open").waitFor({ state: "visible" });
+      assert.equal((await focusState()).label, "Tutup navigasi", "keyboard open focuses Tutup navigasi");
+      await page.getByRole("button", { name: "Tutup navigasi" }).click();
+      await closed();
+      assert.ok((await focusState()).isMenu, `Tutup navigasi returns focus to Buka navigasi: ${JSON.stringify(await focusState())}`);
+      report.cases.push(
+        `${viewport.width}px: drawer focus moves to Tutup navigasi, 12 Tabs stay inside, Escape and Tutup navigasi close it and return focus to Buka navigasi, aria-expanded and aria-controls set`,
+      );
 
       // Closed, the drawer is skipped by Tab.
       await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).visibility === "hidden");
