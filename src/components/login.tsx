@@ -96,17 +96,24 @@ export function Login() {
         </div>
         <div className="login-card">
           <header>
-            <p>Selamat Datang di</p>
-            <Image
-              src="/assets/logo.webp"
-              width={250}
-              height={166}
-              alt="SIKEPEL"
-              className="login-logo"
-              priority
-            />
-            <h2>Sistem Informasi Pelayanan Kelurahan</h2>
-            <div className="gold-line" />
+            <div className="login-welcome">
+              <p>Selamat Datang di</p>
+              <Image
+                src="/assets/logo.webp"
+                width={250}
+                height={166}
+                alt="SIKEPEL"
+                className="login-logo"
+                priority
+              />
+              <h2>Sistem Informasi Pelayanan Kelurahan</h2>
+            </div>
+            <h2 className="login-title">
+              Masuk
+              <span aria-hidden="true" className="title-stop">
+                .
+              </span>
+            </h2>
             <p className="login-instruction">
               Masuk untuk melanjutkan pelayanan
             </p>
@@ -184,27 +191,18 @@ export function Login() {
         title="Ubah & Lupa Kata Sandi"
         description="Pengaturan ulang kata sandi akun pelayanan."
       >
-        <div className="stack" style={{ gap: 12 }}>
+        <div className="login-modal-body">
           <p>
             Untuk menjaga keamanan data kependudukan dan ketertiban sistem pelayanan,
             pengaturan ulang (reset) atau perubahan kata sandi dilakukan melalui Administrator.
           </p>
-          <div
-            style={{
-              padding: "12px 14px",
-              borderRadius: "8px",
-              background: "var(--surface-sunken, #f1f5f9)",
-              border: "1px solid var(--border, #e2e8f0)",
-              fontSize: "13px",
-              lineHeight: 1.6,
-            }}
-          >
+          <div className="login-modal-box">
             Silakan <strong>hubungi Admin Kelurahan</strong> atau <strong>Super Admin Kecamatan</strong> untuk melakukan reset kata sandi atau penerbitan kredensial baru akun Anda.
           </div>
-          <p className="muted" style={{ fontSize: "12px" }}>
+          <p className="login-modal-note">
             Administrator dapat mengatur ulang kata sandi Anda melalui menu <strong>Pengguna</strong> pada panel administrasi.
           </p>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+          <div className="login-modal-actions">
             <Button type="button" onClick={() => setModal(null)}>
               Mengerti
             </Button>
@@ -217,26 +215,17 @@ export function Login() {
         title="Bantuan Masuk"
         description="Kendala akses akun dan sistem pelayanan SIKEPEL."
       >
-        <div className="stack" style={{ gap: 12 }}>
+        <div className="login-modal-body">
           <p>
             Jika Anda mengalami kendala saat masuk ke sistem, belum memiliki akun, atau akun Anda dinonaktifkan:
           </p>
-          <div
-            style={{
-              padding: "12px 14px",
-              borderRadius: "8px",
-              background: "var(--surface-sunken, #f1f5f9)",
-              border: "1px solid var(--border, #e2e8f0)",
-              fontSize: "13px",
-              lineHeight: 1.6,
-            }}
-          >
+          <div className="login-modal-box">
             Silakan <strong>hubungi Admin Kelurahan</strong> atau <strong>Administrator Sistem</strong> setempat untuk pemeriksaan status akun dan hak akses Anda.
           </div>
-          <p className="muted" style={{ fontSize: "12px" }}>
+          <p className="login-modal-note">
             Pastikan username dan kata sandi yang Anda masukkan sudah benar dan sesuai dengan hak akses yang terdaftar.
           </p>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+          <div className="login-modal-actions">
             <Button type="button" onClick={() => setModal(null)}>
               Mengerti
             </Button>

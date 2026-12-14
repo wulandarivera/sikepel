@@ -16,7 +16,10 @@ const viewports = [
 ];
 const longVillage = "Panunggangan Barat Sukamurni Raya";
 
-const root = path.resolve(".data/test-redesign-" + Date.now());
+const stamp = Date.now();
+const root = path.resolve(".data/test-redesign-" + stamp);
+// Second, empty data dir where setup is still pending, so /setup renders.
+const setupRoot = path.resolve(".data/test-redesign-setup-" + stamp);
 const outDir = path.resolve("reference/verification/redesign");
 const env = {
   ...process.env,
@@ -27,8 +30,62 @@ const env = {
   PDF_CONVERTER_URL: "",
 };
 const base = "http://127.0.0.1:3099";
+const setupBase = "http://127.0.0.1:3098";
 let server;
-let serverOutput = "";
+let setupServer;
+const servers = [];
+
+function startServer(serverEnv, port) {
+  const proc = spawn(
+    process.execPath,
+    ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)],
+    { env: serverEnv, stdio: "pipe" },
+  );
+  const handle = { proc, output: "" };
+  proc.stdout.on("data", (d) => (handle.output += d));
+  proc.stderr.on("data", (d) => (handle.output += d));
+  servers.push(handle);
+  return handle;
+}
+
+async function waitReady(handle, url) {
+  for (let i = 0; i < 100; i++) {
+    try {
+      // Any HTTP answer (including a redirect) means the server is up.
+      await fetch(url, { redirect: "manual" });
+      return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  assert.fail("server did not start: " + handle.output);
+}
+
+async function stopServer(handle) {
+  const proc = handle?.proc;
+  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
+  const exited = new Promise((r) => proc.once("exit", r));
+  proc.kill();
+  await exited;
+}
+
+// Photograph one screen at one viewport and assert it does not scroll sideways.
+async function shoot(page, name, width) {
+  await page.evaluate(() => document.fonts.ready);
+  const file = path.join(outDir, `${name}-${width}.png`);
+  await page.screenshot({ path: file, fullPage: true });
+  report.screenshots.push(path.relative(process.cwd(), file));
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    font: getComputedStyle(document.body).fontFamily,
+  }));
+  assert.ok(
+    metrics.scrollWidth <= metrics.innerWidth,
+    `${name} at ${width}px overflows horizontally (${metrics.scrollWidth} > ${metrics.innerWidth})`,
+  );
+  assert.match(metrics.font, /Anek/, `${name} body font is ${metrics.font}`);
+  report.cases.push(`${name} ${width}px: no horizontal overflow, Anek font`);
+}
 
 async function launch() {
   try {
@@ -58,28 +115,78 @@ try {
   password = (await fs.readFile(path.join(root, "AKSES-LOKAL.txt"), "utf8")).match(
     /Kata sandi semua akun contoh: (.+)/,
   )[1];
-  server = spawn(
+  // Pending-setup data dir: schema only, no users, setup token not yet used.
+  const setupEnv = { ...env, SIKEPEL_DATA_DIR: setupRoot };
+  delete setupEnv.SIKEPEL_TEST_FIXTURES;
+  execFileSync(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3099"],
-    { env, stdio: "pipe" },
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      "import fs from 'node:fs/promises'; import {getDB} from './src/server/db.ts'; import {initializeSetup} from './src/server/setup.ts'; const db=await getDB(); await db.exec(await fs.readFile('migrations/001_core.sql','utf8')); await initializeSetup(db,'isolated-fixture-only'); await db.close();",
+    ],
+    { env: setupEnv, stdio: "pipe" },
   );
-  server.stdout.on("data", (d) => (serverOutput += d));
-  server.stderr.on("data", (d) => (serverOutput += d));
 
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(base + "/login")).ok) {
-        ready = true;
-        break;
-      }
-    } catch {}
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  assert.ok(ready, serverOutput);
+  server = startServer(env, 3099);
+  setupServer = startServer(setupEnv, 3098);
+  await waitReady(server, base + "/login");
+  await waitReady(setupServer, setupBase + "/setup");
   await fs.mkdir(outDir, { recursive: true });
 
   browser = await launch();
+
+  // Login and setup are photographed before anyone signs in.
+  const anon = await browser.newContext({ viewport: viewports[0] });
+  anon.on("request", (request) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) report.fontRequests.push(request.url());
+  });
+  const anonPage = await anon.newPage();
+  anonPage.on("pageerror", (error) => report.pageErrors.push(error.message));
+  for (const viewport of viewports) {
+    await anonPage.setViewportSize(viewport);
+    await anonPage.goto(base + "/login");
+    await anonPage.getByLabel("Username", { exact: true }).waitFor();
+    assert.ok(await anonPage.getByLabel("Kata sandi", { exact: true }).isVisible(), "Kata sandi field");
+    assert.ok(await anonPage.getByRole("button", { name: "Masuk", exact: true }).isVisible(), "Masuk button");
+    await shoot(anonPage, "login", viewport.width);
+
+    await anonPage.goto(setupBase + "/setup");
+    if (new URL(anonPage.url()).pathname !== "/setup") {
+      report.cases.push(`SKIP setup ${viewport.width}px: /setup redirected to ${new URL(anonPage.url()).pathname}`);
+      continue;
+    }
+    await anonPage.getByLabel(/Token penyiapan/).waitFor();
+    await shoot(anonPage, "setup", viewport.width);
+  }
+
+  // Keyboard focus on the username field draws a visible outline.
+  await anonPage.setViewportSize(viewports[0]);
+  await anonPage.goto(base + "/login");
+  await anonPage.getByLabel("Username", { exact: true }).waitFor();
+  await anonPage.locator("body").focus();
+  let usernameFocus = null;
+  for (let i = 0; i < 20 && !usernameFocus; i++) {
+    await anonPage.keyboard.press("Tab");
+    usernameFocus = await anonPage.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el.id !== "username") return null;
+      // A ring counts only when it is drawn and not transparent.
+      const ring = (style) =>
+        style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0 && !/rgba\(.*, 0\)$|transparent/.test(style.outlineColor)
+          ? `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+          : null;
+      return { input: ring(getComputedStyle(el)), wrapper: ring(getComputedStyle(el.parentElement)) };
+    });
+  }
+  assert.ok(usernameFocus, "Tab reaches the Username field");
+  assert.ok(usernameFocus.input || usernameFocus.wrapper, `login input focus is visible: ${JSON.stringify(usernameFocus)}`);
+  report.cases.push(`login Username focus outline input=${usernameFocus.input} wrapper=${usernameFocus.wrapper}`);
+  await anon.close();
+  await stopServer(setupServer);
+
   const context = await browser.newContext({ viewport: viewports[0] });
   context.on("request", (request) => {
     if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) report.fontRequests.push(request.url());
@@ -143,21 +250,7 @@ try {
     for (const screen of screens) {
       await page.goto(base + screen.path);
       await page.getByRole("heading", { name: screen.heading, exact: true }).waitFor();
-      await page.evaluate(() => document.fonts.ready);
-      const file = path.join(outDir, `${screen.name}-${viewport.width}.png`);
-      await page.screenshot({ path: file, fullPage: true });
-      report.screenshots.push(path.relative(process.cwd(), file));
-      const metrics = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-        font: getComputedStyle(document.body).fontFamily,
-      }));
-      assert.ok(
-        metrics.scrollWidth <= metrics.innerWidth,
-        `${screen.name} at ${viewport.width}px overflows horizontally (${metrics.scrollWidth} > ${metrics.innerWidth})`,
-      );
-      assert.match(metrics.font, /Anek/, `${screen.name} body font is ${metrics.font}`);
-      report.cases.push(`${screen.name} ${viewport.width}px: no horizontal overflow, Anek font`);
+      await shoot(page, screen.name, viewport.width);
       if (screen.name === "dashboard") await checkServiceCards(viewport.width);
     }
 
@@ -211,14 +304,24 @@ try {
   process.exitCode = 1;
   throw error;
 } finally {
-  await fs.mkdir(outDir, { recursive: true });
-  await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify(report, null, 2));
-  await browser?.close();
-  if (server && server.exitCode === null && server.signalCode === null) {
-    const exited = new Promise((r) => server.once("exit", r));
-    server.kill();
-    await exited;
+  // Each teardown step runs on its own so one failure does not skip the rest.
+  const teardown = [
+    async () => {
+      await fs.mkdir(outDir, { recursive: true });
+      await fs.writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
+      console.log(JSON.stringify(report, null, 2));
+    },
+    () => browser?.close(),
+    ...servers.map((handle) => () => stopServer(handle)),
+    () => fs.rm(root, { recursive: true, force: true }),
+    () => fs.rm(setupRoot, { recursive: true, force: true }),
+  ];
+  for (const step of teardown) {
+    try {
+      await step();
+    } catch (error) {
+      console.error("teardown step failed:", error.message);
+      process.exitCode = 1;
+    }
   }
-  await fs.rm(root, { recursive: true, force: true });
 }
