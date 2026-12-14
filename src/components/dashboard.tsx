@@ -497,7 +497,7 @@ export function Reports() {
         }
       />
       <Card>
-        <div className="toolbar">
+        <div className="toolbar report-filters">
           <label className="row">
             Dari{" "}
             <input
@@ -532,8 +532,8 @@ export function Reports() {
           <Loading />
         ) : data.items.length ? (
           <>
-            <div className="card-body">
-              <span className="muted">Total surat terbit</span>
+            <div className="card-body report-total">
+              <span className="report-total-label">Total surat terbit</span>
               <h1>
                 {data.items.reduce((n: number, r: Row) => n + r.count, 0)}
               </h1>
@@ -553,7 +553,7 @@ export function Reports() {
                       <td>{r.village}</td>
                       <td>{r.type}</td>
                       <td>
-                        <b>{r.count}</b>
+                        <b className="report-count">{r.count}</b>
                       </td>
                     </tr>
                   ))}

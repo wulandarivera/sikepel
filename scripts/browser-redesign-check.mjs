@@ -321,6 +321,90 @@ async function residentsAndArchive(page, resident, letterId) {
   }
 }
 
+// Administration screens as Super Admin, with the long-named village in scope.
+const adminScreens = [
+  { name: "admin-template", path: "/app/template", heading: "Template Global" },
+  { name: "admin-jenis-surat", path: "/app/jenis-surat", heading: "Jenis Surat" },
+  { name: "admin-kelurahan", path: "/app/kelurahan", heading: "Kelurahan" },
+  { name: "admin-pejabat", path: "/app/pejabat", heading: "Pejabat" },
+  { name: "admin-pengguna", path: "/app/pengguna", heading: "Pengguna" },
+  { name: "admin-audit", path: "/app/audit", heading: "Audit Log" },
+  { name: "admin-laporan", path: "/app/laporan", heading: "Laporan Pelayanan" },
+  { name: "admin-pengaturan", path: "/app/pengaturan", heading: "Pengaturan Global" },
+];
+
+async function administration(page) {
+  // Scope to Sukamaju, where the service flow issued a letter, so the
+  // counters table and the report have rows.
+  await page.goto(base + "/app/dashboard");
+  const scope = page.getByRole("combobox", { name: "Lingkup kelurahan" });
+  await scope.waitFor();
+  await scope.selectOption({ label: "Sukamaju" });
+  await page.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
+  for (const viewport of viewports) {
+    const width = viewport.width;
+    await page.setViewportSize(viewport);
+    for (const screen of adminScreens) {
+      await page.goto(base + screen.path);
+      await page.getByRole("heading", { level: 1, name: screen.heading, exact: true }).waitFor();
+      await page.waitForFunction(() => !document.querySelector(".loading"), null, { timeout: 30000 });
+      await checkTablesAndTitle(page, screen.name, width);
+      if (screen.name === "admin-pengaturan") {
+        // The counters table runs edge to edge in its card, like every other table.
+        const wraps = await page.locator(".table-wrap").evaluateAll((nodes) =>
+          nodes.map((wrap) => ({ inBody: !!wrap.closest(".card-body"), parentCard: wrap.parentElement.matches(".card") })),
+        );
+        assert.ok(wraps.length > 0, "Pengaturan shows the counters table");
+        for (const wrap of wraps) assert.ok(!wrap.inBody && wrap.parentCard, `counters table is edge to edge: ${JSON.stringify(wrap)}`);
+        report.cases.push(`admin-pengaturan ${width}px: counters table sits directly in its card`);
+      }
+      await shoot(page, screen.name, width);
+    }
+
+    // Template editor opens as a dialog over the template list and closes on Escape.
+    await page.goto(base + "/app/template");
+    await page.getByRole("heading", { level: 1, name: "Template Global", exact: true }).waitFor();
+    const firstRow = page.locator("tbody tr").first();
+    await firstRow.getByRole("button", { name: "Edit", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: /LibreOffice Writer/ });
+    await editor.waitFor();
+    await editor.locator(".editable-doc-content").waitFor({ timeout: 60000 });
+    const sheet = await editor.locator(".a4-sheet").first().evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { font: style.fontFamily, background: style.backgroundColor };
+    });
+    assert.match(sheet.font, /Times New Roman/, "A4 sheet keeps Times New Roman");
+    assert.equal(sheet.background, "rgb(255, 255, 255)", "A4 sheet stays white");
+    // The backdrop covers the whole viewport, the fixed sidebar included.
+    const covered = await page.evaluate(() =>
+      [
+        [20, 300],
+        [window.innerWidth - 4, window.innerHeight - 4],
+      ].every(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".template-editor-backdrop")),
+    );
+    assert.ok(covered, `template editor backdrop covers the sidebar at ${width}px`);
+    await shoot(page, "admin-template-editor", width, { fullPage: false });
+    await page.keyboard.press("Escape");
+    await editor.waitFor({ state: "hidden" });
+    report.cases.push(`template editor ${width}px: dialog visible, white Times New Roman sheet, closed with Escape`);
+
+    // Delete confirmation uses the destructive button; Batal leaves the row in place.
+    await firstRow.getByRole("button", { name: /^Hapus / }).click();
+    const confirm = page.getByRole("dialog", { name: "Hapus Template?" });
+    await confirm.waitFor();
+    assert.ok(
+      await confirm
+        .getByRole("button", { name: "Hapus Template", exact: true })
+        .evaluate((el) => el.classList.contains("button-danger")),
+      "Hapus Template uses .button-danger",
+    );
+    await shoot(page, "admin-template-delete", width, { fullPage: false });
+    await confirm.getByRole("button", { name: "Batal", exact: true }).click();
+    await confirm.waitFor({ state: "hidden" });
+    report.cases.push(`template delete confirm ${width}px: destructive button, cancelled`);
+  }
+}
+
 const report = { passed: false, cases: [], screenshots: [], pageErrors: [], fontRequests: [] };
 let browser;
 let password;
@@ -521,6 +605,8 @@ try {
   }
 
   await serviceFlow();
+  // After the service flow, so a counter and an audit entry exist.
+  await administration(page);
 
   assert.deepEqual(report.pageErrors, [], "no page errors");
   assert.deepEqual(report.fontRequests, [], "no Google Fonts requests");

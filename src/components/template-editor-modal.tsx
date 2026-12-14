@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Save,
@@ -80,6 +81,28 @@ export function TemplateEditorModal({
 
   const editorRef = useRef<HTMLDivElement | null>(null);
   const initializedRef = useRef(false);
+  const windowRef = useRef<HTMLDivElement | null>(null);
+
+  // Move focus into the editor window when it opens.
+  useEffect(() => {
+    windowRef.current?.focus();
+  }, []);
+
+  // Escape closes an open menu first, then the editor itself.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (activeMenu || showVariableDropdown) {
+        setActiveMenu(null);
+        setShowVariableDropdown(false);
+        return;
+      }
+      onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [activeMenu, showVariableDropdown, onClose]);
 
   // Load editor data
   useEffect(() => {
@@ -497,16 +520,25 @@ export function TemplateEditorModal({
     });
   };
 
-  return (
+  // Rendered into document.body so the editor covers the fixed sidebar:
+  // .app-main isolates its own stacking context.
+  const editorWindow = (
     <div className="template-editor-backdrop">
-      <div className="template-editor-window libreoffice-window">
+      <div
+        ref={windowRef}
+        className="template-editor-window libreoffice-window"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-editor-title"
+        tabIndex={-1}
+      >
         {/* LIBREOFFICE TITLEBAR */}
         <div className="libreoffice-titlebar">
           <div className="lo-titlebar-left">
             <div className="lo-app-icon" title="LibreOffice Writer">
               <FileText size={18} />
             </div>
-            <span className="lo-doc-title">
+            <span className="lo-doc-title" id="template-editor-title">
               {data
                 ? `${data.type.slug}-template-v${data.template.version}.docx`
                 : "Memuat Dokumen..."}{" "}
@@ -919,7 +951,7 @@ export function TemplateEditorModal({
                 onMouseLeave={() => setShowVariableDropdown(false)}
               >
                 <div className="variable-group-title">
-                  🏢 Kelurahan & Kecamatan
+                  Kelurahan & Kecamatan
                 </div>
                 {kelurahanPlaceholders.map((v) => (
                   <button
@@ -934,7 +966,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  👤 Data Warga / Pemohon
+                  Data Warga / Pemohon
                 </div>
                 {residentPlaceholders.map((v) => (
                   <button
@@ -949,7 +981,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  📄 Surat & Tanggal
+                  Surat & Tanggal
                 </div>
                 {letterInfoPlaceholders.map((v) => (
                   <button
@@ -964,7 +996,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  ✍️ Penandatangan
+                  Penandatangan
                 </div>
                 {signatoryPlaceholders.map((v) => (
                   <button
@@ -981,7 +1013,7 @@ export function TemplateEditorModal({
                 {specificFields.length > 0 && (
                   <>
                     <div className="variable-group-title">
-                      ⚡ Field Spesifik {data?.type.name}
+                      Field Spesifik {data?.type.name}
                     </div>
                     {specificFields
                       .filter((f) => f.key !== "catatan")
@@ -1044,15 +1076,14 @@ export function TemplateEditorModal({
         <div className="template-editor-body libreoffice-workspace">
           {loading ? (
             <div className="editor-loading-center">
-              <Loader2 size={36} className="spin" style={{ color: "#18a058" }} />
+              <Loader2 size={36} className="spin editor-loading-icon" />
               <p>Membuka dokumen di LibreOffice Web Engine...</p>
             </div>
           ) : (
             <>
               {/* SEAMLESS SINGLE-DOCUMENT WYSIWYG CANVAS */}
               <div
-                className="a4-container"
-                style={{ display: mode === "edit" ? "flex" : "none" }}
+                className={`a4-container ${mode === "edit" ? "" : "is-hidden"}`}
               >
                 <div className="a4-sheet doc-paper">
                   {/* Official Lambang Daerah on Kop Surat */}
@@ -1142,4 +1173,7 @@ export function TemplateEditorModal({
       </div>
     </div>
   );
+  return typeof document === "undefined"
+    ? editorWindow
+    : createPortal(editorWindow, document.body);
 }

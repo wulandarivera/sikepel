@@ -175,9 +175,9 @@ export function AdminPage({ kind }: { kind: string }) {
           )
         }
       />
-      {["kelurahan", "jenis-surat"].includes(kind) && <div style={{ marginBottom: 20 }}><RequirementsAdmin /></div>}
+      {["kelurahan", "jenis-surat"].includes(kind) && <div className="admin-section"><RequirementsAdmin /></div>}
       {["kelurahan", "pejabat"].includes(kind) && (
-        <div style={{ marginBottom: 20 }}>
+        <div className="admin-section">
           <Alert>
             Perubahan {kind === "pejabat" ? "pejabat" : "profil kelurahan"}{" "}
             hanya memengaruhi surat baru. Surat yang sudah terbit tetap
@@ -193,7 +193,7 @@ export function AdminPage({ kind }: { kind: string }) {
             placeholder={`Cari ${cfg.singular.toLowerCase()}…`}
           />
           <span className="spacer" />
-          <span className="muted">{rows.length} data</span>
+          <span className="toolbar-count">{rows.length} data</span>
         </div>
         {error ? (
           <Alert kind="error">{error}</Alert>
@@ -489,7 +489,7 @@ function AdminForm({
         </div>
         {kind === "jenis-surat" && (
           <div>
-            <div className="row" style={{ margin: "15px 0" }}>
+            <div className="row admin-fields-head">
               <h3>Field Formulir Surat</h3>
               <span className="spacer" />
               <Button
@@ -507,7 +507,7 @@ function AdminForm({
                 Tambah Field
               </Button>
             </div>
-            <p className="muted" style={{ fontSize: 12, marginBottom: 15 }}>
+            <p className="admin-hint admin-fields-hint">
               Gunakan kunci yang sama dengan placeholder pada template DOCX.
             </p>
             <div className="stack">
@@ -732,7 +732,7 @@ export function Templates() {
               aria-label="Filter jenis surat template"
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              style={{ width: "100%" }}
+              className="template-filter"
             >
               <option value="">Semua jenis surat</option>
               {types.map((t) => (
@@ -787,11 +787,11 @@ export function Templates() {
                             onClick={() => setValidation(t)}
                           >
                             {t.errors.length ? (
-                              <span style={{ color: "#ca4059" }}>
+                              <span className="template-validity is-invalid">
                                 {t.errors.length} masalah
                               </span>
                             ) : (
-                              <span style={{ color: "#009568" }}>Valid</span>
+                              <span className="template-validity is-valid">Valid</span>
                             )}
                           </button>
                         </td>
@@ -808,7 +808,7 @@ export function Templates() {
                               variant="outline"
                               size="sm"
                               title="Edit format dan teks template langsung di web app"
-                              style={{ color: "#0066eb", borderColor: "#bfdbfe" }}
+                              className="template-edit-button"
                               onClick={() => {
                                 setProblem("");
                                 setEditingTemplate(t);
@@ -840,7 +840,7 @@ export function Templates() {
                               variant="outline"
                               size="sm"
                               aria-label={`Hapus ${t.file_name} versi ${t.version}`}
-                              style={{ color: "#c43b52" }}
+                              className="button-danger-outline"
                               onClick={() => {
                                 setProblem("");
                                 setDeletion(t);
@@ -860,7 +860,7 @@ export function Templates() {
         <div className="stack">
           <Card title="Panduan Template" icon={<ShieldCheck size={21} />}>
             <div className="card-body">
-              <p style={{ fontSize: 13, color: "#617b9e" }}>
+              <p className="template-guide-text">
                 Gunakan dokumen DOCX dengan placeholder agar data kelurahan,
                 penduduk, dan penandatangan terisi otomatis.
               </p>
@@ -875,13 +875,7 @@ export function Templates() {
                   <code key={p}>{"${" + p + "}"}</code>
                 ))}
               </div>
-              <hr
-                style={{
-                  border: 0,
-                  borderTop: "1px solid #e1ebf5",
-                  margin: "18px 0",
-                }}
-              />
+              <hr className="template-guide-rule" />
               <dl className="summary-list">
                 <div>
                   <dt>Format file</dt>
@@ -929,14 +923,10 @@ export function Templates() {
             </select>
           </Field>
           <div className="upload-box">
-            <Upload
-              size={30}
-              style={{ margin: "0 auto 12px", color: "#3184d4" }}
-            />
+            <Upload size={30} className="upload-box-icon" />
             <p>Pilih template DOCX</p>
             <small className="muted">Maksimal {(data?.max_template_bytes ?? 10 * 1024 * 1024) / 1024 / 1024} MB</small>
             <input
-              style={{ display: "block", margin: "18px auto 0" }}
               name="file"
               type="file"
               accept=".docx"
@@ -1196,7 +1186,7 @@ export function Profile() {
                 <input id="name" name="name" defaultValue={user.name} />
               </Field>
               <h3 className="section-gap">Ubah Kata Sandi</h3>
-              <p className="muted" style={{ fontSize: 12 }}>
+              <p className="admin-hint">
                 Kosongkan bagian ini jika Anda hanya mengubah nama.
               </p>
               <Field name="current_password" label="Kata sandi saat ini">
@@ -1368,33 +1358,33 @@ export function SettingsPage() {
               Format: B / nomor urut / klasifikasi / bulan Romawi /
               tahun (contoh: B/001/400.8.2.7/IX/2026). Nomor dialokasikan saat penerbitan.
             </Alert>
-            {!user.village_id ? (
-              <Empty title="Pilih kelurahan untuk melihat counter" />
-            ) : counters.data?.items.length ? (
-              <div className="table-wrap section-gap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Jenis Surat</th>
-                      <th>Tahun</th>
-                      <th>Nomor Terakhir</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {counters.data.items.map((c: Row) => (
-                      <tr key={c.type_id + c.year}>
-                        <td>{c.name}</td>
-                        <td>{c.year}</td>
-                        <td>{c.last_sequence}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <Empty title="Belum ada nomor dialokasikan" />
-            )}
           </div>
+          {!user.village_id ? (
+            <Empty title="Pilih kelurahan untuk melihat counter" />
+          ) : counters.data?.items.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jenis Surat</th>
+                    <th>Tahun</th>
+                    <th>Nomor Terakhir</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {counters.data.items.map((c: Row) => (
+                    <tr key={c.type_id + c.year}>
+                      <td>{c.name}</td>
+                      <td>{c.year}</td>
+                      <td>{c.last_sequence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty title="Belum ada nomor dialokasikan" />
+          )}
         </Card>
       </div>
       <Modal
