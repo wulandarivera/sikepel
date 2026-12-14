@@ -414,7 +414,7 @@ async function administration(page) {
       await shoot(page, screen.name, width);
     }
 
-    // Template editor opens as a dialog over the template list and closes on Escape.
+    // Template editor opens as a dialog over the template list; Escape never closes it.
     await page.goto(base + "/app/template");
     await page.getByRole("heading", { level: 1, name: "Template Global", exact: true }).waitFor();
     const firstRow = page.locator("tbody tr").first();
@@ -461,16 +461,31 @@ async function administration(page) {
       }
     }
 
-    // Escape from a toolbar control closes the editor and returns focus to Edit.
+    // Escape from a toolbar control never closes the editor, so unsaved
+    // edits cannot be discarded by a stray key press.
     await editor.locator(".lo-titlebar-close-btn").focus();
     await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    assert.ok(await editor.isVisible(), `Escape from a toolbar control keeps the editor open at ${width}px`);
+
+    // Escape closes an open menu and leaves the editor open.
+    await editor.locator(".lo-menu-item", { hasText: "Berkas" }).click();
+    const menu = editor.locator(".lo-menu-dropdown");
+    await menu.waitFor();
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await page.waitForTimeout(400);
+    assert.ok(await editor.isVisible(), `Escape closes the Berkas menu but keeps the editor open at ${width}px`);
+
+    // Closing with the close button returns focus to Edit.
+    await editor.locator(".lo-titlebar-close-btn").click();
     await editor.waitFor({ state: "hidden" });
     const returned = await firstRow
       .getByRole("button", { name: "Edit", exact: true })
       .evaluate((el) => el === document.activeElement);
     assert.ok(returned, `focus returns to the Edit button at ${width}px`);
     report.cases.push(
-      `template editor ${width}px: dialog visible, white Times New Roman sheet, Escape ignored in the sheet, ${tabs} Tab presses stay inside, Escape closes and focus returns to Edit`,
+      `template editor ${width}px: dialog visible, white Times New Roman sheet, Escape keeps the editor open from the sheet and a toolbar control, Escape closes the Berkas menu, ${tabs} Tab presses stay inside, close button returns focus to Edit`,
     );
 
     // Delete confirmation uses the destructive button; Batal leaves the row in place.

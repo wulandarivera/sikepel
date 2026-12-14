@@ -83,8 +83,6 @@ export function TemplateEditorModal({
   const initializedRef = useRef(false);
   const windowRef = useRef<HTMLDivElement | null>(null);
 
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const menusOpenRef = useRef(false);
   menusOpenRef.current = !!activeMenu || showVariableDropdown;
 
@@ -100,8 +98,9 @@ export function TemplateEditorModal({
 
   // Keyboard handling for the modal:
   // - Tab and Shift+Tab cycle through the controls inside the editor window.
-  // - Escape closes an open menu first, then the editor, but never while
-  //   composing text, typing in the document sheet, or using a native select.
+  // - Escape closes an open menu or the variable dropdown, but never the
+  //   editor itself, so a stray Escape cannot discard unsaved edits. It is
+  //   ignored while composing text.
   useEffect(() => {
     const focusable =
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
@@ -127,15 +126,10 @@ export function TemplateEditorModal({
         return;
       }
       if (e.key !== "Escape" || e.isComposing) return;
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      if (target?.closest(".editable-doc-content") || target?.tagName === "SELECT") return;
+      if (!menusOpenRef.current) return;
       e.preventDefault();
-      if (menusOpenRef.current) {
-        setActiveMenu(null);
-        setShowVariableDropdown(false);
-        return;
-      }
-      onCloseRef.current();
+      setActiveMenu(null);
+      setShowVariableDropdown(false);
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
