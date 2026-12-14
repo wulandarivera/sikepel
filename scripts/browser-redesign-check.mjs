@@ -50,11 +50,23 @@ function startServer(serverEnv, port) {
 
 async function waitReady(handle, url) {
   for (let i = 0; i < 100; i++) {
-    try {
-      // Any HTTP answer (including a redirect) means the server is up.
-      await fetch(url, { redirect: "manual" });
-      return;
-    } catch {}
+    // A server that already exited (for example on a port conflict) must not
+    // let the check go on against whatever else answers on that port.
+    if (handle.proc.exitCode !== null || handle.proc.signalCode !== null) {
+      assert.fail(
+        `server for ${url} exited before it was ready (exit code ${handle.proc.exitCode}, signal ${handle.proc.signalCode}): ` +
+          handle.output,
+      );
+    }
+    // Only trust an answer once our own process reports it is ready; a
+    // foreign server on the same port would otherwise answer first.
+    if (/\bReady\b/.test(handle.output)) {
+      try {
+        // Any HTTP answer (including a redirect) means the server is up.
+        await fetch(url, { redirect: "manual" });
+        return;
+      } catch {}
+    }
     await new Promise((r) => setTimeout(r, 300));
   }
   assert.fail("server did not start: " + handle.output);
@@ -601,10 +613,12 @@ try {
     await shoot(anonPage, "login", viewport.width);
 
     await anonPage.goto(setupBase + "/setup");
-    if (new URL(anonPage.url()).pathname !== "/setup") {
-      report.cases.push(`SKIP setup ${viewport.width}px: /setup redirected to ${new URL(anonPage.url()).pathname}`);
-      continue;
-    }
+    // The setup data dir is seeded as pending on purpose, so /setup must render.
+    assert.equal(
+      new URL(anonPage.url()).pathname,
+      "/setup",
+      `/setup must not redirect while setup is pending at ${viewport.width}px`,
+    );
     await anonPage.getByLabel(/Token penyiapan/).waitFor();
     await shoot(anonPage, "setup", viewport.width);
   }
