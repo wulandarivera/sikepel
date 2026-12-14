@@ -14,7 +14,7 @@ export function PindahMembers({ initial, resident, errors, onChange }: {
     <div><h3>Daftar keluarga yang pindah</h3><p className="muted">Cantumkan hanya anggota yang ikut pindah. SHDK adalah status hubungan dalam keluarga.</p></div>
     <input type="hidden" name="anggota_pindah" value={JSON.stringify(members)} />
     {errors.anggota_pindah && <p role="alert">{errors.anggota_pindah}</p>}
-    {members.map((member, index) => <fieldset key={index} style={{ border: "1px solid #dbe6ef", borderRadius: 10, padding: 16 }}>
+    {members.map((member, index) => <fieldset key={index} className="pindah-member">
       <legend>Anggota {index + 1}</legend>
       <div className="form-grid">
         {([['nik', 'NIK'], ['nama', 'Nama lengkap'], ['shdk', 'SHDK']] as const).map(([key, label]) => {

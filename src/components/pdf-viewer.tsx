@@ -165,7 +165,7 @@ export const PDFViewer = forwardRef<PDFHandle, { src: string; title: string }>(
       <div className="pdf-viewer">
         <div className="pdf-controls">
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             aria-label="Halaman PDF sebelumnya"
             disabled={!pdf || page <= 1}
@@ -177,7 +177,7 @@ export const PDFViewer = forwardRef<PDFHandle, { src: string; title: string }>(
             {page} / {pdf?.numPages || "…"}
           </span>
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             aria-label="Halaman PDF berikutnya"
             disabled={!pdf || page >= pdf.numPages}
@@ -187,7 +187,7 @@ export const PDFViewer = forwardRef<PDFHandle, { src: string; title: string }>(
           </Button>
           <span className="spacer" />
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             aria-label="Perkecil PDF"
             disabled={zoom <= 0.6}
@@ -197,7 +197,7 @@ export const PDFViewer = forwardRef<PDFHandle, { src: string; title: string }>(
           </Button>
           <span>{Math.round(zoom * 100)}%</span>
           <Button
-            variant="ghost"
+            variant="outline"
             size="icon"
             aria-label="Perbesar PDF"
             disabled={zoom >= 1.8}
@@ -205,7 +205,7 @@ export const PDFViewer = forwardRef<PDFHandle, { src: string; title: string }>(
           >
             <ZoomIn size={16} />
           </Button>
-          <Button asChild variant="ghost" size="icon">
+          <Button asChild variant="outline" size="icon">
             <a
               href={src + (src.includes("?") ? "&" : "?") + "download=1"}
               aria-label="Unduh dokumen PDF"

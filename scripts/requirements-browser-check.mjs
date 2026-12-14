@@ -10,6 +10,8 @@ const access=await fs.readFile(path.join(root,'AKSES-LOKAL.txt'),'utf8');
 const password=access.match(/Kata sandi semua akun contoh: (.+)/)[1];
 const base='http://127.0.0.1:3097';
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3097'],{env,stdio:'pipe'});
+// Drain the server's output so a full pipe cannot block the server.
+let serverOutput='';server.stdout.on('data',d=>serverOutput+=d);server.stderr.on('data',d=>serverOutput+=d);
 let browser;
 try {
  for(let i=0;i<100;i++){try{if((await fetch(base+'/login')).ok)break;}catch{}await new Promise(r=>setTimeout(r,300));}

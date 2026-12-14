@@ -4,13 +4,6 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Home,
-  Users,
-  Coins,
-  House,
-  Truck,
-  Contact,
-  Heart,
   FileText,
   ChevronRight,
   ArrowLeft,
@@ -61,34 +54,33 @@ import {
 } from "./residents";
 import { LetterTable } from "./dashboard";
 import { dateID, dayID, type Row, type Field as FormField } from "@/lib/types";
-const icons: Record<string, typeof Home> = {
-  domisili: Home,
-  "tidak-mampu": Users,
-  penghasilan: Coins,
-  "belum-memiliki-rumah": House,
-  pindah: Truck,
-  ktp: Contact,
-  nikah: Heart,
-};
-const colors: Record<string, string> = {
-  domisili: "blue",
-  "tidak-mampu": "green",
-  penghasilan: "orange",
-  "belum-memiliki-rumah": "purple",
-  pindah: "pink",
-  ktp: "blue",
-  nikah: "pink",
-};
+import {
+  serviceIcons,
+  serviceColors,
+  categoryTone,
+} from "./service-stat-card";
 function Steps({ step }: { step: number }) {
   return (
-    <div className="steps" aria-label={`Langkah ${step + 1} dari 4`}>
+    <div
+      className="steps"
+      role="list"
+      aria-label={`Langkah ${step + 1} dari 4`}
+    >
       {["Jenis Surat", "Penduduk", "Data Surat", "Pratinjau"].map((s, i) => (
         <div
           key={s}
+          role="listitem"
           className={`step ${step === i ? "active" : step > i ? "done" : ""}`}
+          aria-current={step === i ? "step" : undefined}
         >
-          <span>{step > i ? <Check size={13} /> : i + 1}</span>
-          {s}
+          <span className="step-marker" aria-hidden="true">
+            {step > i ? <Check size={15} strokeWidth={3} /> : i + 1}
+          </span>
+          {/* Narrow screens hide non-active labels visually only, so they stay in the accessibility tree. */}
+          <span className="step-label">
+            {s}
+            {step > i && <span className="visually-hidden">, selesai</span>}
+          </span>
         </div>
       ))}
     </div>
@@ -224,7 +216,7 @@ export function Service() {
       />
       <Steps step={0} />
       <Card>
-        <div className="toolbar" style={{ borderBottom: 0 }}>
+        <div className="toolbar toolbar-flush">
           <SearchBox
             value={q}
             onChange={setQ}
@@ -247,16 +239,29 @@ export function Service() {
       </Card>
       <div className="services-grid">
         {filtered.map((t) => {
-          const Icon = icons[t.slug] || FileText,
-            color = colors[t.slug] || "blue";
+          const Icon = serviceIcons[t.slug] || FileText,
+            color = serviceColors[t.slug] || "blue",
+            category = t.category || "Pelayanan";
           return (
             <article className="card service-card" key={t.id}>
               <div className="service-card-top">
-                <div className={`service-icon pill-${color}`}>
-                  <Icon />
+                <div
+                  className={`service-icon pill-${color}`}
+                  aria-hidden="true"
+                >
+                  <Icon size={22} />
                 </div>
-                <div>
-                  <span className={`pill pill-${color}`}>{t.category}</span>
+                <div className="service-card-head">
+                  <div className="service-stat-header">
+                    <span className="service-stat-code">
+                      {t.code || "SURAT"}
+                    </span>
+                    <span
+                      className={`service-stat-category service-cat-${categoryTone(category)}`}
+                    >
+                      {category}
+                    </span>
+                  </div>
                   <h2>{t.name}</h2>
                 </div>
               </div>
@@ -384,7 +389,7 @@ function LetterForm({
             noValidate
           >
             {error && (
-              <div style={{ marginBottom: 20 }}>
+              <div className="form-alert">
                 <Alert kind="error">{error}</Alert>
               </div>
             )}
@@ -444,11 +449,7 @@ function LetterForm({
                             name={f.key}
                             value="Ya"
                             defaultChecked={value === "Ya"}
-                            style={{
-                              width: 20,
-                              height: 20,
-                              accentColor: "#087ff5",
-                            }}
+                            className="form-checkbox"
                           />
                         ) : f.type === "textarea" ? (
                           <textarea
@@ -633,21 +634,14 @@ function Preview({ id }: { id: string }) {
               {JSON.stringify(data.snapshot?.requirements || []) !== JSON.stringify(data.type.requirements || []) && <Alert kind="warning">Persyaratan berubah. Kembali ke form dan buat pratinjau baru.</Alert>}
               <Button
                 disabled={!requirementsComplete(data.type.requirements, data.form_data.requirement_checks) || JSON.stringify(data.snapshot?.requirements || []) !== JSON.stringify(data.type.requirements || [])}
-                className="section-gap"
-                style={{ width: "100%" }}
+                className="section-gap button-block button-primary-action"
                 onClick={() => setConfirm(true)}
               >
                 <Send size={17} />
                 Terbitkan Surat
               </Button>
               <a
-                className="text-button"
-                style={{
-                  display: "block",
-                  textAlign: "center",
-                  marginTop: 12,
-                  fontSize: 12,
-                }}
+                className="text-button preview-download"
                 href={"/api/letters/" + id + "/pdf?preview=1&download=1"}
               >
                 Unduh Pratinjau PDF
@@ -702,7 +696,11 @@ function Preview({ id }: { id: string }) {
           >
             Kembali
           </Button>
-          <SubmitButton busy={busy} onClick={issue}>
+          <SubmitButton
+            busy={busy}
+            className="button-primary-action"
+            onClick={issue}
+          >
             <Send size={16} />
             Terbitkan Surat
           </SubmitButton>
@@ -761,32 +759,26 @@ function Pending({ id }: { id: string }) {
         description="Finalisasi dokumen dan penyimpanan arsip."
       />
       <Card>
-        <div
-          className="empty"
-          style={{ maxWidth: 650, margin: "auto", padding: "55px 30px" }}
-        >
+        <div className="empty pending-panel">
           <div className={`empty-icon ${busy ? "spin" : ""}`}>
             {busy ? <RefreshCw size={28} /> : <AlertTriangle size={28} />}
           </div>
           <Badge status="ISSUE_PENDING" />
-          <h1 style={{ margin: "16px 0", fontSize: 24 }}>
+          <h1 className="pending-title">
             {busy ? "Sedang membuat PDF final…" : "PDF belum berhasil dibuat"}
           </h1>
           <p>{data?.snapshot?.type.name}</p>
-          <h2 style={{ margin: "15px 0 24px", color: "#0876d6" }}>
+          <h2 className="pending-number">
             {data?.number || "Memuat nomor surat…"}
           </h2>
           <Alert kind={problem ? "warning" : "info"}>
             {problem ||
               "Jangan ulangi penerbitan. Nomor surat sudah tersimpan."}
           </Alert>
-          <small style={{ display: "block", marginTop: 10 }}>
+          <small className="pending-ref">
             Referensi: {id.slice(0, 8)} · {dateID(data?.updated_at)}
           </small>
-          <div
-            className="row"
-            style={{ justifyContent: "center", marginTop: 25 }}
-          >
+          <div className="row pending-actions">
             {!busy && (
               <Button onClick={generate}>
                 <RefreshCw size={17} />
@@ -1058,10 +1050,7 @@ function ArchiveDetail({ id, success }: { id: string; success: boolean }) {
               <div className="success-card">
                 <div>
                   <span className="pill pill-green">
-                    <Check
-                      size={13}
-                      style={{ display: "inline", marginRight: 4 }}
-                    />
+                    <Check size={13} className="pill-icon" />
                     Surat berhasil diarsipkan
                   </span>
                   <h1>Pelayanan selesai.</h1>

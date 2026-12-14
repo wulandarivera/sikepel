@@ -453,7 +453,7 @@ export function Residents() {
                     <tbody>
                       {r.history.map((l: Row) => (
                         <tr key={l.id}>
-                          <td>{l.number || "Belum bernomor"}</td>
+                          <td className="letter-number">{l.number || "Belum bernomor"}</td>
                           <td>{l.type_name}</td>
                           <td>
                             <Badge status={l.status} />
@@ -529,7 +529,7 @@ export function Residents() {
             placeholder="Cari NIK atau nama penduduk…"
           />
           <span className="spacer" />
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="toolbar-count">
             {list.data?.total || 0} penduduk
           </span>
         </div>

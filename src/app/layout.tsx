@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
+import { Anek_Latin } from "next/font/google";
 import "./globals.css";
+const anek = Anek_Latin({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-anek",
+  display: "swap",
+});
 export const metadata: Metadata = {
   title: "SIKEPEL — Pelayanan Kelurahan",
   description:
@@ -12,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id">
+    <html lang="id" className={anek.variable}>
       <body>{children}</body>
     </html>
   );

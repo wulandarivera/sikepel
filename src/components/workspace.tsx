@@ -5,6 +5,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -22,7 +23,6 @@ import {
   History,
   Menu,
   MapPin,
-  LogOut,
   ChevronRight,
   X,
   Check,
@@ -41,6 +41,7 @@ import {
   SettingsPage,
 } from "./administration";
 import { Button } from "./ui/button";
+import { SidebarUser } from "./shell-parts";
 type Context = {
   user: User;
   villages: Row[];
@@ -132,11 +133,46 @@ export function Workspace() {
     }
   }, [message]);
   useEffect(() => setMenu(false), [path]);
+  // Mobile drawer focus: opening moves focus to Tutup navigasi, Escape
+  // closes, and closing returns focus to Buka navigasi when focus was in the
+  // drawer (it would otherwise fall to <body> once the drawer is hidden).
+  const menuButton = useRef<HTMLButtonElement>(null),
+    closeButton = useRef<HTMLButtonElement>(null),
+    sidebarRef = useRef<HTMLElement>(null),
+    wasOpen = useRef(false);
+  useEffect(() => {
+    if (menu) {
+      wasOpen.current = true;
+      closeButton.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.defaultPrevented) return;
+        if (e.key === "Escape") setMenu(false);
+      };
+      document.addEventListener("keydown", onKey);
+      return () => document.removeEventListener("keydown", onKey);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      const active = document.activeElement;
+      if (!active || active === document.body || sidebarRef.current?.contains(active))
+        menuButton.current?.focus();
+    }
+  }, [menu]);
+  // The drawer only exists below 980px; leaving that width closes it so the
+  // inert page behind it is restored.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 981px)");
+    const onChange = () => wide.matches && setMenu(false);
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, []);
   if (error)
     return (
       <div className="error-page">
-        <Alert kind="error">{error}</Alert>
-        <Button onClick={reload}>Coba Lagi</Button>
+        <div className="error-panel">
+          <Alert kind="error">{error}</Alert>
+          <Button onClick={reload}>Coba Lagi</Button>
+        </div>
       </div>
     );
   if (!data) return <Loading />;
@@ -175,8 +211,13 @@ export function Workspace() {
           className={`mobile-shade ${menu ? "open" : ""}`}
           onClick={() => setMenu(false)}
         />
-        <aside className={`sidebar ${menu ? "open" : ""}`}>
+        <aside
+          id="app-sidebar"
+          ref={sidebarRef}
+          className={`sidebar ${menu ? "open" : ""}`}
+        >
           <button
+            ref={closeButton}
             className="mobile-close"
             aria-label="Tutup navigasi"
             onClick={() => setMenu(false)}
@@ -190,19 +231,17 @@ export function Workspace() {
           >
             <Image
               src="/assets/icon.webp"
-              width={78}
-              height={78}
+              width={44}
+              height={44}
               alt=""
               priority
             />
-            <div className="sidebar-wordmark">
-              SIKE<span>PEL</span>
-            </div>
-            <small>
-              Sistem Informasi
-              <br />
-              Pelayanan Kelurahan
-            </small>
+            <span className="sidebar-brand-text">
+              <span className="sidebar-wordmark">
+                SIKE<span>PEL</span>
+              </span>
+              <small>Pelayanan Kelurahan</small>
+            </span>
           </Link>
           <nav aria-label="Navigasi utama">
             {nav
@@ -210,10 +249,10 @@ export function Workspace() {
               .map((n, i) => (
                 <div key={n.href}>
                   {i === 0 && (
-                    <div className="nav-section-label">MENU UTAMA</div>
+                    <div className="nav-section-label">Menu utama</div>
                   )}
                   {n.href === "template" && (
-                    <div className="nav-section-label">ADMINISTRASI</div>
+                    <div className="nav-section-label">Administrasi</div>
                   )}
                   <Link
                     href={"/app/" + n.href}
@@ -235,18 +274,21 @@ export function Workspace() {
                 </div>
               ))}
           </nav>
-          <div className="sidebar-footer">
-            Melayani Masyarakat
-            <br />
-            Membangun Kelurahan
-          </div>
+          <SidebarUser
+            name={user.name}
+            roleLabel={roleLabels[user.role]}
+            onLogout={logout}
+          />
         </aside>
-        <div className="app-main">
+        <div className="app-main" inert={menu}>
           <header className="topbar">
             <button
+              ref={menuButton}
               className="topbar-menu"
               onClick={() => setMenu(!menu)}
               aria-label="Buka navigasi"
+              aria-expanded={menu}
+              aria-controls="app-sidebar"
             >
               <Menu size={22} />
             </button>
@@ -255,7 +297,6 @@ export function Workspace() {
                 Pemerintah{" "}
                 {village?.city || data.settings?.city || "Kota Sejahtera"}
               </b>
-              <small>SIKEPEL · Sistem Informasi Pelayanan Kelurahan</small>
             </div>
             <div className="tenant-chip">
               <MapPin size={17} />
@@ -286,27 +327,6 @@ export function Workspace() {
                 <span>Kelurahan {village?.name}</span>
               )}
             </div>
-            <Link href="/app/profil" className="top-user">
-              <span className="avatar">
-                {user.name
-                  .split(" ")
-                  .slice(0, 2)
-                  .map((s) => s[0])
-                  .join("")}
-              </span>
-              <div>
-                <b>{user.name}</b>
-                <small>{roleLabels[user.role]}</small>
-              </div>
-            </Link>
-            <button
-              className="topbar-logout"
-              aria-label="Keluar"
-              title="Keluar"
-              onClick={logout}
-            >
-              <LogOut size={18} />
-            </button>
           </header>
           <main className="content" key={user.village_id || "all"}>
             {!allowed ? (
