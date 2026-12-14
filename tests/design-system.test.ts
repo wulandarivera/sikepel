@@ -285,3 +285,15 @@ test(":has() focus rings sit behind @supports so inputs keep their own ring", ()
   const searchInput = ruleBodies((selector) => selector === ".search-box input").join("\n");
   assert.doesNotMatch(searchInput, /outline\s*:\s*none/, ".search-box input must not drop its outline unconditionally");
 });
+
+test("login welcome logo, hidden on phones, is not preloaded", () => {
+  const login = readFileSync(join(root, "src/components/login.tsx"), "utf8");
+  const logo = login.match(/<Image[^>]*src="\/assets\/logo\.webp"[^>]*\/>/);
+  assert.ok(logo, "the welcome logo exists");
+  assert.doesNotMatch(logo[0], /\bpriority\b/);
+});
+
+test("empty-state children never overflow the card", () => {
+  const body = ruleBodies((selector) => selector.split("\n").pop() === ".empty > *").join("\n");
+  assert.match(body, /max-width\s*:\s*100%/);
+});

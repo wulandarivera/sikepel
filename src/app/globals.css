@@ -430,6 +430,10 @@ small {
   max-width: 440px;
   margin-bottom: 16px;
 }
+/* Centered children keep their own width but never overflow the card. */
+.empty > * {
+  max-width: 100%;
+}
 .loading {
   display: flex;
   align-items: center;
@@ -2529,9 +2533,20 @@ td.letter-number {
   .card-body {
     padding: 17px;
   }
+  /* Filters stack cleanly: search on its own row, selects share a row,
+     date range on the next. */
   .search-box {
-    min-width: 170px;
+    flex: 1 1 100%;
+    min-width: 0;
     max-width: none;
+  }
+  .toolbar select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .toolbar input[type="date"] {
+    flex: 1 1 120px;
+    min-width: 0;
   }
   .toolbar {
     padding: 14px;

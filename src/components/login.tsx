@@ -104,7 +104,6 @@ export function Login() {
                 height={166}
                 alt="SIKEPEL"
                 className="login-logo"
-                priority
               />
               <h2>Sistem Informasi Pelayanan Kelurahan</h2>
             </div>
