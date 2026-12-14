@@ -724,6 +724,37 @@ try {
       report.screenshots.push(path.relative(process.cwd(), file));
       await page.getByRole("button", { name: "Tutup navigasi" }).click();
       report.cases.push(`${viewport.width}px: drawer opens with SidebarUser and logout`);
+
+      // Closed, the drawer is skipped by Tab.
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).visibility === "hidden");
+      await page.locator("body").focus();
+      const visited = [];
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.press("Tab");
+        visited.push(
+          await page.evaluate(() => {
+            const el = document.activeElement;
+            return { inSidebar: !!el?.closest(".sidebar"), label: el?.getAttribute("aria-label") || el?.textContent?.trim().slice(0, 30) };
+          }),
+        );
+      }
+      assert.ok(!visited.some((v) => v.inSidebar), `Tab lands in the closed drawer: ${JSON.stringify(visited)}`);
+      report.cases.push(`${viewport.width}px: 20 Tab presses never land in the closed drawer`);
+
+      // Scrolled to the bottom, the sticky topbar keeps Buka navigasi on screen.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(200);
+      const menu = await page.getByRole("button", { name: "Buka navigasi" }).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { top: r.top, bottom: r.bottom, onTop: !!hit && el.contains(hit), scrollY: window.scrollY };
+      });
+      assert.ok(menu.scrollY > 0 && menu.top >= 0 && menu.bottom <= viewport.height && menu.onTop, `Buka navigasi reachable after scrolling: ${JSON.stringify(menu)}`);
+      const file2 = path.join(outDir, `sticky-topbar-${viewport.width}.png`);
+      await page.screenshot({ path: file2 });
+      report.screenshots.push(path.relative(process.cwd(), file2));
+      report.cases.push(`${viewport.width}px: sticky topbar keeps Buka navigasi on screen after scrolling`);
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
   }
 

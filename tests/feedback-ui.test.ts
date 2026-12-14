@@ -19,6 +19,27 @@ function bodiesFor(target: string) {
   return bodies.join("\n");
 }
 
+// The body of `target` inside the first `@media (max-width: <width>px)` block
+// that declares it.
+function mediaBodyFor(width: number, target: string) {
+  const media = new RegExp(`@media \\(max-width: ${width}px\\) \\{`, "g");
+  for (const start of css.matchAll(media)) {
+    let depth = 1;
+    let i = start.index! + start[0].length;
+    const from = i;
+    while (depth > 0 && i < css.length) {
+      if (css[i] === "{") depth++;
+      if (css[i] === "}") depth--;
+      i++;
+    }
+    const block = css.slice(from, i - 1);
+    for (const match of block.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (match[1].split(",").some((part) => part.trim() === target)) return match[2];
+    }
+  }
+  return "";
+}
+
 test("ErrorPage shows a titled band with a hidden stop and keeps Coba Lagi", async () => {
   const { default: ErrorPage } = await import("../src/app/error");
   const html = renderToStaticMarkup(createElement(ErrorPage, { reset() {} }));
@@ -77,4 +98,10 @@ test("PDF viewer has a white toolbar and a neutral grey page desk", () => {
   assert.match(bodiesFor(".pdf-pages"), /background\s*:\s*var\(--pdf-desk\)/);
   assert.match(bodiesFor(".pdf-controls"), /background\s*:\s*white/);
   assert.match(bodiesFor(".pdf-controls .button"), /border\s*:\s*1px solid var\(--control-line\)/);
+});
+
+test("below 980px the closed drawer leaves the tab order and the topbar sticks", () => {
+  assert.match(mediaBodyFor(980, ".sidebar"), /visibility\s*:\s*hidden/);
+  assert.match(mediaBodyFor(980, ".sidebar.open"), /visibility\s*:\s*visible/);
+  assert.match(mediaBodyFor(980, ".topbar"), /position\s*:\s*sticky/);
 });
