@@ -145,6 +145,7 @@ export function Workspace() {
       wasOpen.current = true;
       closeButton.current?.focus();
       const onKey = (e: KeyboardEvent) => {
+        if (e.defaultPrevented) return;
         if (e.key === "Escape") setMenu(false);
       };
       document.addEventListener("keydown", onKey);
