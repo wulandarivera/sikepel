@@ -131,7 +131,7 @@ function resolveToken(rootBlock: string, name: string, depth = 0): string {
 
 test("status pill colors reach 4.5:1 text contrast", () => {
   const rootBlock = ruleBodies((selector) => selector === ":root")[0];
-  for (const status of ["draft", "proses", "terbit", "batal"]) {
+  for (const status of ["draft", "preview", "proses", "terbit", "batal"]) {
     const bg = resolveToken(rootBlock, `--status-${status}-bg`);
     const ink = resolveToken(rootBlock, `--status-${status}-ink`);
     const ratio = contrast(bg, ink);
@@ -142,7 +142,7 @@ test("status pill colors reach 4.5:1 text contrast", () => {
 test("badges take their colors from the status tokens", () => {
   const pairs: Array<[string, string]> = [
     [".badge-DRAFT", "draft"],
-    [".badge-PREVIEW", "draft"],
+    [".badge-PREVIEW", "preview"],
     [".badge-ISSUE_PENDING", "proses"],
     [".badge-ISSUED", "terbit"],
     [".badge-CANCELLED", "batal"],
@@ -220,6 +220,37 @@ function colorOf(target: string, property = "color") {
   assert.ok(match, `${target} declares ${property} with a token`);
   return match[1];
 }
+
+test("zero-count service number stays readable as large text (3:1)", () => {
+  const rootBlock = ruleBodies((selector) => selector === ":root")[0];
+  const ink = resolveToken(rootBlock, colorOf(".service-stat-card.zero-count .service-stat-value"));
+  const surface = resolveToken(rootBlock, "--surface");
+  const ratio = contrast(ink, surface);
+  assert.ok(ratio >= 3, `zero-count ${ink} on ${surface} is ${ratio.toFixed(2)}:1`);
+});
+
+test("table header text reaches 4.5:1 on the header band", () => {
+  const rootBlock = ruleBodies((selector) => selector === ":root")[0];
+  const ink = resolveToken(rootBlock, colorOf("thead"));
+  const band = resolveToken(rootBlock, colorOf("thead", "background"));
+  const ratio = contrast(ink, band);
+  assert.ok(ratio >= 4.5, `table header ${ink} on ${band} is ${ratio.toFixed(2)}:1`);
+});
+
+test("preview status has its own pill colors, distinct from draft", () => {
+  const rootBlock = ruleBodies((selector) => selector === ":root")[0];
+  const bg = resolveToken(rootBlock, "--status-preview-bg");
+  const ink = resolveToken(rootBlock, "--status-preview-ink");
+  assert.ok(contrast(bg, ink) >= 4.5, `preview: ${ink} on ${bg} is ${contrast(bg, ink).toFixed(2)}:1`);
+  assert.notEqual(bg, resolveToken(rootBlock, "--status-draft-bg"));
+  assert.notEqual(ink, resolveToken(rootBlock, "--status-draft-ink"));
+  assert.equal(colorOf(".badge-PREVIEW", "background"), "--status-preview-bg");
+  assert.equal(colorOf(".badge-PREVIEW"), "--status-preview-ink");
+});
+
+test("decorative fifth progress bar does not borrow the danger color", () => {
+  assert.notEqual(colorOf(".progress-track > .progress-fill-pink", "background"), "--danger");
+});
 
 test("content footer uses slate text at a readable size", () => {
   assert.equal(colorOf(".content-footer"), "--slate");

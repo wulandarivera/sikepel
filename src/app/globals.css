@@ -31,7 +31,8 @@
   --purple-soft: #efeafb;
   --row-hover: #f6f9fe;
   --chip-soft: #f1f4f9;
-  --zero-ink: #c3ccdb;
+  /* Fifth bar of the popular-letter chart: decorative, deliberately not --danger */
+  --chart-neutral: #8592a6;
   --usaha-soft: #fff3dd;
   --dot: #c7d4ec;
   --dot-gap: 16px;
@@ -46,6 +47,9 @@
   --status-terbit-ink: #2f7d1c;
   --status-batal-bg: #fde8e8;
   --status-batal-ink: #b42318;
+  /* Pratinjau differs from Draft (amber) and Diproses (blue) by hue */
+  --status-preview-bg: var(--purple-soft);
+  --status-preview-ink: var(--purple);
   /* Tables: header band and row dividers */
   --table-head: #f7f9fd;
   --table-line: #eef1f6;
@@ -716,10 +720,13 @@ td.letter-number {
   line-height: 1.3;
   white-space: nowrap;
 }
-.badge-DRAFT,
-.badge-PREVIEW {
+.badge-DRAFT {
   background: var(--status-draft-bg);
   color: var(--status-draft-ink);
+}
+.badge-PREVIEW {
+  background: var(--status-preview-bg);
+  color: var(--status-preview-ink);
 }
 .badge-ISSUE_PENDING {
   background: var(--status-proses-bg);
@@ -1706,7 +1713,7 @@ td.letter-number {
   background: var(--purple);
 }
 .progress-track > .progress-fill-pink {
-  background: var(--danger);
+  background: var(--chart-neutral);
 }
 .dashboard-welcome {
   font-size: 13px;
@@ -3607,7 +3614,7 @@ td.letter-number {
   font-variant-numeric: tabular-nums;
 }
 .service-stat-card.zero-count .service-stat-value {
-  color: var(--zero-ink);
+  color: var(--muted);
 }
 .service-stat-note {
   color: var(--slate);
