@@ -3,6 +3,7 @@
 // Runs against an isolated fixture database and writes screenshots to
 // reference/verification/redesign/<name>-<width>.png.
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -144,15 +145,6 @@ async function checkPdfViewer(page, name, width) {
   await viewer.screenshot({ path: file });
   report.screenshots.push(path.relative(process.cwd(), file));
   report.cases.push(`${name} ${width}px: PDF toolbar white, one row, 5 outlined buttons; desk #e9edf3`);
-}
-
-async function launch() {
-  try {
-    return await chromium.launch({ headless: true });
-  } catch (error) {
-    console.warn("Bundled Chromium unavailable, falling back to Edge:", error.message.split("\n")[0]);
-    return chromium.launch({ headless: true, channel: "msedge" });
-  }
 }
 
 // Letter service flow as a village admin: type picker, form for a Domisili
@@ -595,7 +587,7 @@ try {
   await waitReady(setupServer, setupBase + "/setup");
   await fs.mkdir(outDir, { recursive: true });
 
-  browser = await launch();
+  browser = await launchBrowser(chromium, { headless: true }, { prefer: "chromium" });
 
   // Login and setup are photographed before anyone signs in.
   const anon = await browser.newContext({ viewport: viewports[0] });

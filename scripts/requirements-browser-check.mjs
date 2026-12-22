@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { launchBrowser } from './lib/launch-browser.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +16,7 @@ let serverOutput='';server.stdout.on('data',d=>serverOutput+=d);server.stderr.on
 let browser;
 try {
  for(let i=0;i<100;i++){try{if((await fetch(base+'/login')).ok)break;}catch{}await new Promise(r=>setTimeout(r,300));}
- browser=await chromium.launch({headless:true});
+ browser=await launchBrowser(chromium,{headless:true},{prefer:'chromium'});
  const context=await browser.newContext({viewport:{width:1440,height:1050}});
  const login=await context.request.post(base+'/api/login',{headers:{origin:base},data:{username:'admin.kelurahan',password}});assert.equal(login.status(),200);
  const boot=await (await context.request.get(base+'/api/bootstrap')).json();
