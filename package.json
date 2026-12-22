@@ -16,7 +16,8 @@
     "test": "tsx --test tests/*.test.ts",
     "setup": "tsx scripts/setup.ts",
     "postinstall": "node scripts/prepare-assets.mjs",
-    "test:browser": "node scripts/browser-check.mjs"
+    "test:browser": "node scripts/browser-check.mjs",
+    "test:redesign": "node scripts/browser-redesign-check.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.14",
