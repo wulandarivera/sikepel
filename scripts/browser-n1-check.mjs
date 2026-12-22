@@ -35,6 +35,7 @@ try {
   assert.equal(detail.form_data.nama_ibu, "Siti Aminah");
   const pdf = await context.request.get(base + `/api/letters/${id}/pdf?preview=1`);
   assert.equal(pdf.status(), 200);
+  await fs.mkdir(".data/template-n1", { recursive: true });
   await fs.writeFile(".data/template-n1/application-preview.pdf", await pdf.body());
   assert.deepEqual(errors, []);
   console.log("PASS N1 form, parent identities, preview PDF, and no browser errors.");

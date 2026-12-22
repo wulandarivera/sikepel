@@ -40,6 +40,7 @@ try {
   const companion = await context.request.get(base + "/api/letters/" + id + "/pdf?companion=1");
   assert.equal(companion.status(), 200);
   const pdf = await companion.body();
+  await fs.mkdir(".data/template-pernyataan-nikah", { recursive: true });
   await fs.writeFile(".data/template-pernyataan-nikah/application-issued.pdf", pdf);
   assert.ok(pdf.length > 1000);
   await page.goto(base + "/app/arsip/" + id);
