@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Save,
@@ -80,6 +81,59 @@ export function TemplateEditorModal({
 
   const editorRef = useRef<HTMLDivElement | null>(null);
   const initializedRef = useRef(false);
+  const windowRef = useRef<HTMLDivElement | null>(null);
+
+  const menusOpenRef = useRef(false);
+  menusOpenRef.current = !!activeMenu || showVariableDropdown;
+
+  // Move focus into the editor window when it opens, and give it back to
+  // the control that opened the editor when it closes.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    windowRef.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+
+  // Keyboard handling for the modal:
+  // - Tab and Shift+Tab cycle through the controls inside the editor window.
+  // - Escape closes an open menu or the variable dropdown, but never the
+  //   editor itself, so a stray Escape cannot discard unsaved edits. It is
+  //   ignored while composing text.
+  useEffect(() => {
+    const focusable =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+    function onKeyDown(e: KeyboardEvent) {
+      const win = windowRef.current;
+      if (!win) return;
+      if (e.key === "Tab") {
+        const items = Array.from(win.querySelectorAll<HTMLElement>(focusable)).filter(
+          (el) => el.getClientRects().length > 0,
+        );
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        const inside = !!active && win.contains(active) && active !== win;
+        if (e.shiftKey && (!inside || active === first)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (!inside || active === last)) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (e.key !== "Escape" || e.isComposing) return;
+      if (!menusOpenRef.current) return;
+      e.preventDefault();
+      setActiveMenu(null);
+      setShowVariableDropdown(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Load editor data
   useEffect(() => {
@@ -497,16 +551,25 @@ export function TemplateEditorModal({
     });
   };
 
-  return (
+  // Rendered into document.body so the editor covers the fixed sidebar:
+  // .app-main isolates its own stacking context.
+  const editorWindow = (
     <div className="template-editor-backdrop">
-      <div className="template-editor-window libreoffice-window">
+      <div
+        ref={windowRef}
+        className="template-editor-window libreoffice-window"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="template-editor-title"
+        tabIndex={-1}
+      >
         {/* LIBREOFFICE TITLEBAR */}
         <div className="libreoffice-titlebar">
           <div className="lo-titlebar-left">
             <div className="lo-app-icon" title="LibreOffice Writer">
               <FileText size={18} />
             </div>
-            <span className="lo-doc-title">
+            <span className="lo-doc-title" id="template-editor-title">
               {data
                 ? `${data.type.slug}-template-v${data.template.version}.docx`
                 : "Memuat Dokumen..."}{" "}
@@ -919,7 +982,7 @@ export function TemplateEditorModal({
                 onMouseLeave={() => setShowVariableDropdown(false)}
               >
                 <div className="variable-group-title">
-                  🏢 Kelurahan & Kecamatan
+                  Kelurahan & Kecamatan
                 </div>
                 {kelurahanPlaceholders.map((v) => (
                   <button
@@ -934,7 +997,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  👤 Data Warga / Pemohon
+                  Data Warga / Pemohon
                 </div>
                 {residentPlaceholders.map((v) => (
                   <button
@@ -949,7 +1012,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  📄 Surat & Tanggal
+                  Surat & Tanggal
                 </div>
                 {letterInfoPlaceholders.map((v) => (
                   <button
@@ -964,7 +1027,7 @@ export function TemplateEditorModal({
                 ))}
 
                 <div className="variable-group-title">
-                  ✍️ Penandatangan
+                  Penandatangan
                 </div>
                 {signatoryPlaceholders.map((v) => (
                   <button
@@ -981,7 +1044,7 @@ export function TemplateEditorModal({
                 {specificFields.length > 0 && (
                   <>
                     <div className="variable-group-title">
-                      ⚡ Field Spesifik {data?.type.name}
+                      Field Spesifik {data?.type.name}
                     </div>
                     {specificFields
                       .filter((f) => f.key !== "catatan")
@@ -1044,15 +1107,14 @@ export function TemplateEditorModal({
         <div className="template-editor-body libreoffice-workspace">
           {loading ? (
             <div className="editor-loading-center">
-              <Loader2 size={36} className="spin" style={{ color: "#18a058" }} />
+              <Loader2 size={36} className="spin editor-loading-icon" />
               <p>Membuka dokumen di LibreOffice Web Engine...</p>
             </div>
           ) : (
             <>
               {/* SEAMLESS SINGLE-DOCUMENT WYSIWYG CANVAS */}
               <div
-                className="a4-container"
-                style={{ display: mode === "edit" ? "flex" : "none" }}
+                className={`a4-container ${mode === "edit" ? "" : "is-hidden"}`}
               >
                 <div className="a4-sheet doc-paper">
                   {/* Official Lambang Daerah on Kop Surat */}
@@ -1142,4 +1204,7 @@ export function TemplateEditorModal({
       </div>
     </div>
   );
+  return typeof document === "undefined"
+    ? editorWindow
+    : createPortal(editorWindow, document.body);
 }

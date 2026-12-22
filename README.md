@@ -95,11 +95,14 @@ npm run typecheck
 npm test
 npm run build
 npm run test:browser
+npm run test:redesign
 ```
 
 Pengujian inti membuat database terpisah di `.data/test-*`, menguji autentikasi, origin, isolasi tenant, validasi NIK, peran, preview PDF nyata, penerbitan bersamaan, idempotensi, kegagalan converter/retry, snapshot historis, versioning/validasi template, pembatalan, perubahan setelah preview, formatter, dan pencabutan sesi.
 
-Pengujian browser memerlukan Microsoft Edge serta server lokal yang berjalan. Ia menggunakan akun contoh lokal dan menambahkan satu surat contoh untuk memeriksa seluruh alur. Screenshot serta hasilnya disimpan di `reference/verification`. Jangan menjalankan tes browser pada lingkungan operasional.
+Pengujian browser memerlukan server lokal yang berjalan serta Microsoft Edge. Bila Edge tidak terpasang, pengujian memakai Chromium bawaan Playwright (pasang dengan `npx playwright install chromium`). Ia menggunakan akun contoh lokal dan menambahkan satu surat contoh untuk memeriksa seluruh alur. Screenshot serta hasilnya disimpan di `reference/verification`. Jangan menjalankan tes browser pada lingkungan operasional.
+
+`npm run test:redesign` memeriksa tampilan setiap layar pada lebar 1440px dan 375px. Jalankan `npm run build` terlebih dahulu. Pemeriksaan ini tidak memerlukan server lokal: ia menjalankan server sendiri di port 3098 dan 3099 dengan database contoh terpisah di `.data/test-redesign-*`, lalu menghapusnya setelah selesai. Screenshot disimpan di `reference/verification/redesign`.
 
 ## Backup dan pemulihan lokal
 

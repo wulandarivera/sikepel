@@ -1,9 +1,10 @@
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
 const base = "http://127.0.0.1:3000";
 const password = (await fs.readFile(".data/AKSES-LOKAL.txt", "utf8")).match(/Kata sandi semua akun contoh: (.+)/)[1];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launchBrowser(chromium, { headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1080 } });
   const page = await context.newPage();
@@ -39,6 +40,7 @@ try {
   const companion = await context.request.get(base + "/api/letters/" + id + "/pdf?companion=1");
   assert.equal(companion.status(), 200);
   const pdf = await companion.body();
+  await fs.mkdir(".data/template-pernyataan-nikah", { recursive: true });
   await fs.writeFile(".data/template-pernyataan-nikah/application-issued.pdf", pdf);
   assert.ok(pdf.length > 1000);
   await page.goto(base + "/app/arsip/" + id);

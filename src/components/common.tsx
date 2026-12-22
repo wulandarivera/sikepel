@@ -12,6 +12,7 @@ import {
   FileText,
   XCircle,
   Info,
+  X,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { statusLabels, type Status } from "@/lib/types";
@@ -146,11 +147,19 @@ export function PageHeader({
   action?: React.ReactNode;
   eyebrow?: string;
 }) {
+  const needsStop = !/[.?!]$/.test(title);
   return (
     <div className="page-header">
       <div>
         {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-        <h1>{title}</h1>
+        <h1>
+          {title}
+          {needsStop && (
+            <span aria-hidden="true" className="title-stop">
+              .
+            </span>
+          )}
+        </h1>
         {description && <p>{description}</p>}
       </div>
       {action && <div className="header-actions">{action}</div>}
@@ -207,8 +216,13 @@ export function SearchBox({
         onChange={(e) => onChange(e.target.value)}
       />
       {value && (
-        <button aria-label="Hapus pencarian" onClick={() => onChange("")}>
-          ×
+        <button
+          type="button"
+          className="search-clear"
+          aria-label="Hapus pencarian"
+          onClick={() => onChange("")}
+        >
+          <X size={16} />
         </button>
       )}
     </div>
@@ -243,7 +257,9 @@ export function Pagination({
         >
           <ChevronLeft size={17} />
         </Button>
-        <span className="page-number">{page}</span>
+        <span className="page-number" aria-current="page">
+          {page}
+        </span>
         <Button
           variant="outline"
           size="icon"

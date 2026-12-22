@@ -1,9 +1,10 @@
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
 const base = "http://127.0.0.1:3000";
 const password = (await fs.readFile(".data/AKSES-LOKAL.txt", "utf8")).match(/Kata sandi semua akun contoh: (.+)/)[1];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launchBrowser(chromium, { headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1080 } });
   const page = await context.newPage();
@@ -34,6 +35,7 @@ try {
   assert.equal(detail.form_data.nama_ibu, "Siti Aminah");
   const pdf = await context.request.get(base + `/api/letters/${id}/pdf?preview=1`);
   assert.equal(pdf.status(), 200);
+  await fs.mkdir(".data/template-n1", { recursive: true });
   await fs.writeFile(".data/template-n1/application-preview.pdf", await pdf.body());
   assert.deepEqual(errors, []);
   console.log("PASS N1 form, parent identities, preview PDF, and no browser errors.");

@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { launchBrowser } from './lib/launch-browser.mjs';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -14,7 +15,7 @@ let browser;let serverOutput='';server.stdout.on('data',d=>serverOutput+=d);serv
 const report={passed:false,cases:[],pageErrors:[]};
 try {
  let ready=false;for(let i=0;i<100;i++){try{if((await fetch(base+'/login')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,300));}assert.ok(ready,serverOutput);
- browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1050}});
+ browser=await launchBrowser(chromium,{headless:true},{prefer:'chromium'});const context=await browser.newContext({viewport:{width:1440,height:1050}});
  const login=async(ctx,username)=>assert.equal((await ctx.request.post(base+'/api/login',{headers:{origin:base},data:{username,password}})).status(),200);
  await login(context,'admin.kelurahan');
  const request=async(method,url,data)=>{const res=await context.request[method](base+'/api/'+url,{headers:{origin:base},data,timeout:120000});assert.ok(res.ok(),`${method} ${url}: ${res.status()} ${await res.text()}`);return res.json();};

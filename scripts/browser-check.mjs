@@ -1,11 +1,12 @@
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 const base = process.env.SIKEPEL_TEST_URL || "http://127.0.0.1:3000";
 const access = await fs.readFile(".data/AKSES-LOKAL.txt", "utf8");
 const password = access.match(/Kata sandi semua akun contoh: (.+)/)[1];
 await fs.mkdir("reference/verification", { recursive: true });
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launchBrowser(chromium, { headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 1050 },
 });

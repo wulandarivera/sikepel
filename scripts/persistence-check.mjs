@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
@@ -9,7 +10,7 @@ const prior = JSON.parse(
 const password = (await fs.readFile(".data/AKSES-LOKAL.txt", "utf8")).match(
   /Kata sandi semua akun contoh: (.+)/,
 )[1];
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launchBrowser(chromium, { headless: true });
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },

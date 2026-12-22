@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+import { launchBrowser } from "./lib/launch-browser.mjs";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
 const base = "http://127.0.0.1:3000";
@@ -9,7 +10,7 @@ const password = (await fs.readFile(".data/AKSES-LOKAL.txt", "utf8")).match(
 const installed = JSON.parse(
   await fs.readFile(".data/template-umum/installed.json", "utf8"),
 );
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await launchBrowser(chromium, { headless: true });
 try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1080 },
